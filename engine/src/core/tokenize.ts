@@ -62,6 +62,32 @@ export function abstractOf(lit: string, posTag: string, isPunct: boolean): strin
   return posTag;
 }
 
+interface Surface {
+  lit: number;
+  flags: number; // F_PUNCT | F_FUNC | F_ALPHA
+  upper: boolean; // capitalised (and not "I")
+}
+const surfaceCache = new Map<string, Surface>();
+function surface(v: string): Surface {
+  let s = surfaceCache.get(v);
+  if (s) return s;
+  const punct = canonicalPunct(v);
+  if (punct !== null) s = { lit: symbols.id(punct), flags: F_PUNCT | F_FUNC, upper: false };
+  else {
+    const lit = canonicalWord(v);
+    let flags = 0;
+    if (/\p{L}/u.test(v)) flags |= F_ALPHA;
+    if (FUNCTION_WORDS.has(lit)) flags |= F_FUNC;
+    s = { lit: symbols.id(lit), flags, upper: /^\p{Lu}/u.test(v) && lit !== "i" };
+  }
+  if (surfaceCache.size < 2_000_000) surfaceCache.set(v, s);
+  return s;
+}
+const posSymCache: number[] = [];
+function posSym(code: number): number {
+  return (posSymCache[code] ??= symbols.id(UPOS[code]));
+}
+
 export function tokenize(name: string, text: string): Doc {
   const norm = prenormalize(text);
   const its = nlp().its;
@@ -124,29 +150,22 @@ export function tokenize(name: string, text: string): Doc {
         tokCs.push(blockStart + starts[i]);
         tokCe.push(blockStart + starts[i]);
       }
-      const punct = canonicalPunct(v);
-      let flags = 0;
-      let litS: string;
+      const info = surface(v);
+      let flags = info.flags;
       let tag = tags[i] ?? "X";
-      if (punct !== null) {
-        litS = punct;
-        flags |= F_PUNCT | F_FUNC;
-        tag = "PUNCT";
-      } else {
-        litS = canonicalWord(v);
+      if (flags & F_PUNCT) tag = "PUNCT";
+      else {
         if (tag === "PUNCT" || tag === "SPACE") tag = "SYM";
-        if (/\p{L}/u.test(v)) {
-          flags |= F_ALPHA;
-          if (firstWordSeen && /^\p{Lu}/u.test(v) && litS !== "i") flags |= F_CAPMID;
+        if (flags & F_ALPHA) {
+          if (firstWordSeen && info.upper) flags |= F_CAPMID;
           firstWordSeen = true;
         }
-        if (FUNCTION_WORDS.has(litS)) flags |= F_FUNC;
         if (tag === "PROPN") flags |= F_PROPN;
       }
-      const absS = abstractOf(litS, tag, punct !== null);
-      tokLit.push(symbols.id(litS));
-      tokAbs.push(symbols.id(absS));
-      tokPos.push(POS_CODE[tag] ?? POS_CODE.X);
+      const posCode = POS_CODE[tag] ?? POS_CODE.X;
+      tokLit.push(info.lit);
+      tokAbs.push(flags & F_FUNC ? info.lit : posSym(posCode));
+      tokPos.push(posCode);
       tokFlags.push(flags);
       tokCs.push(blockStart + starts[i]);
       tokCe.push(blockStart + starts[i] + v.length);

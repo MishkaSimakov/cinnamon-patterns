@@ -3,7 +3,7 @@
 // Notation: author books b = 1..n with count x_b and exposure E_b (tokens); background rate
 // μ = C/N, between-book Gamma shape kb, chunk-level NB shape kc, chunk document frequency
 // Dc/Nc. Chunks have L tokens. Higher score = better cinnamon expression.
-import { kruskalEpsilon2, nbMidCdf, nbP0, softmin, trigamma } from "./stats.js";
+import { kruskalEpsilon2, nbMidCdf, nbP0, nbQuantile, softmin, tQuantile, trigamma } from "./stats.js";
 
 export const VARIANTS = [
   "ratio", // pooled log rate ratio, no dispersion (frequency keyness)
@@ -11,6 +11,7 @@ export const VARIANTS = [
   "blattW", // Blatt's rules, single words only (the classic cinnamon-word list)
   "zeta", // Craig/Burrows Zeta on chunks: docP_author − docP_background
   "lcb", // predictive lower bound of a new book's log rate ratio
+  "margin", // predictive lower bound of a new book's log ratio over the background's 95th pct
   "bookauc", // soft-min over books of the book's percentile among background books
   "chunkauc", // soft-min over books of the chunk-level attack AUC
   "mia", // chunk soft-min AUC − λ·within-author discriminability, with LCB as effect gate
@@ -72,6 +73,28 @@ export function lcbScore(inp: BookInput, z: number): number {
   for (let b = 0; b < n; b++) s2 += (l[b] - m) * (l[b] - m);
   s2 = n > 1 ? s2 / (n - 1) : 1;
   return m - z * Math.sqrt(s2 * (1 + 1 / n) + bgLogVar(inp.kb));
+}
+
+/**
+ * Margin = predictive lower bound (Student t, 95 %) for a new author book of
+ * g_b = log((x_b + ½) / (Q_q(E_b) + ½)), where Q_q(E) is the q-quantile of the background count
+ * distribution NB(μE, kb) at the book's length: how far a new book of the author is expected to
+ * clear the threshold an attacker would set at the background's q-th percentile.
+ */
+export function marginScore(inp: BookInput, q = 0.95): number {
+  const n = inp.x.length;
+  const g = new Float64Array(n);
+  let m = 0;
+  for (let b = 0; b < n; b++) {
+    const Q = nbQuantile(q, inp.mu * inp.E[b], inp.kb);
+    g[b] = Math.log((inp.x[b] + 0.5) / (Q + 0.5));
+    m += g[b];
+  }
+  m /= n;
+  let s2 = 0;
+  for (let b = 0; b < n; b++) s2 += (g[b] - m) * (g[b] - m);
+  s2 = n > 1 ? s2 / (n - 1) : 1;
+  return m - tQuantile(0.95, Math.max(1, n - 1)) * Math.sqrt(s2 * (1 + 1 / n));
 }
 
 /** Per-book percentile of the author book among background books of equal length. */
@@ -144,6 +167,7 @@ export interface AllScores {
   blattW: number;
   zeta: number;
   lcb: number;
+  margin: number;
   bookauc: number;
   chunkauc: number;
   mia: number;
@@ -164,6 +188,7 @@ export function bookLevelScores(inp: BookInput, p: ScoreParams, isWord: boolean,
   const ratio = pooledLogRatio(inp);
   const blattOk = booksWith * 2 >= n && x / e >= p.blattMinRate && inp.mu >= p.blattMinBgRate && !hasPropn;
   const lcb = lcbScore(inp, p.z);
+  const margin = marginScore(inp);
   const pct = bookPercentiles(inp);
   const bookauc = softmin(pct, p.tau);
   return {
@@ -171,6 +196,7 @@ export function bookLevelScores(inp: BookInput, p: ScoreParams, isWord: boolean,
     blatt: blattOk ? ratio : -Infinity,
     blattW: blattOk && isWord ? ratio : -Infinity,
     lcb,
+    margin,
     bookauc,
     booksWith,
   };

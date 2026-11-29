@@ -182,7 +182,7 @@ export class Session {
     const totalE = this.E.reduce((a, b) => a + b, 0);
     const cand: number[] = [];
     const nameFlag: boolean[] = [];
-    const bookScores: { ratio: number; blatt: number; blattW: number; lcb: number; bookauc: number; booksWith: number; zproxy: number }[] = [];
+    const bookScores: { ratio: number; blatt: number; blattW: number; lcb: number; margin: number; bookauc: number; booksWith: number; zproxy: number }[] = [];
     const N = bg.header.nTokens;
     for (let i = 0; i < bg.size; i++) {
       let tot = 0, bw = 0;
@@ -233,11 +233,11 @@ export class Session {
     // pool = union of the top of each cheap ranking (our rankings skip explained patterns)
     const budget = opts.candidateBudget;
     const chosen = new Set<number>();
-    const rankings: (keyof (typeof bookScores)[number])[] = ["lcb", "bookauc", "ratio", "blatt", "blattW", "zproxy"];
+    const rankings: (keyof (typeof bookScores)[number])[] = ["lcb", "margin", "bookauc", "ratio", "blatt", "blattW", "zproxy"];
     const per = Math.ceil(budget / rankings.length);
     const order = cand.map((_, j) => j);
     for (const r of rankings) {
-      const skipExplained = r === "lcb" || r === "bookauc";
+      const skipExplained = r === "lcb" || r === "margin" || r === "bookauc";
       order.sort((a, b) => bookScores[b][r] - bookScores[a][r] || bookScores[b].lcb - bookScores[a].lcb);
       let taken = 0;
       for (const j of order) {
@@ -275,6 +275,7 @@ export class Session {
       this.scores.blatt[s] = b.blatt;
       this.scores.blattW[s] = b.blattW;
       this.scores.lcb[s] = b.lcb;
+      this.scores.margin[s] = b.margin;
       this.scores.bookauc[s] = b.bookauc;
       this.diag!.booksWith[s] = b.booksWith;
       this.diag!.ratio[s] = b.ratio;
@@ -488,8 +489,11 @@ export class Session {
       const qi = toIntervals(oq, this.n);
       const an = anchorOf(q);
       let target = an >= 0 ? byAnchor.get(an) : undefined;
-      if (!target) {
+      // sentence-length patterns span whole sentences: they neither absorb nor join by overlap
+      const isS = this.keys[q][0] === "S";
+      if (!target && !isS) {
         for (const c of clusters) {
+          if (this.keys[c.head][0] === "S") continue;
           if (overlapShare(oq, c.union) < this.opts.clusterOverlap) continue;
           if (overlapShare(this.occ.get(c.head)!, qi) < this.opts.clusterCover) continue;
           target = c;
