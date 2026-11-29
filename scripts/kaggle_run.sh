@@ -3,7 +3,7 @@
 #
 # Usage:
 #   scripts/kaggle_run.sh <kernel_dir> <out_dir> [--accelerator NvidiaTeslaT4] [--timeout SEC]
-#                         [--poll SEC] [--no-push]
+#                         [--poll SEC] [--no-push] [--pattern REGEX]
 #
 #   <kernel_dir>  directory with kernel-metadata.json and the code file (e.g. kaggle/smoke)
 #   <out_dir>     local directory for the outputs and the run log; keep it outside the repo
@@ -12,6 +12,8 @@
 #   --timeout     limit the kernel run time in seconds (Kaggle's own cap still applies)
 #   --poll        seconds between status checks (default 30)
 #   --no-push     skip the push; only wait for the latest version and download its outputs
+#   --pattern     download only output files whose name matches REGEX (kaggle --file-pattern),
+#                 e.g. '^(?!.*ckpt)' to skip model checkpoints
 #
 # Example:
 #   scripts/kaggle_run.sh kaggle/smoke /tmp/kaggle-smoke-out
@@ -33,16 +35,17 @@
 # Exit status: 0 when the kernel completed, 1 on error/cancel, 2 on usage errors.
 set -euo pipefail
 
-usage() { sed -n '2,33p' "$0"; exit 2; }
+usage() { sed -n '2,35p' "$0"; exit 2; }
 [[ $# -ge 2 ]] || usage
 KDIR=$1; OUT=$2; shift 2
-ACC=""; TIMEOUT=""; POLL=30; PUSH=1
+ACC=""; TIMEOUT=""; POLL=30; PUSH=1; PAT=""
 while [[ $# -gt 0 ]]; do
   case $1 in
     --accelerator) ACC=$2; shift 2 ;;
     --timeout) TIMEOUT=$2; shift 2 ;;
     --poll) POLL=$2; shift 2 ;;
     --no-push) PUSH=0; shift ;;
+    --pattern) PAT=$2; shift 2 ;;
     *) usage ;;
   esac
 done
@@ -85,7 +88,7 @@ while true; do
 done
 
 echo "[$(date +%T)] downloading outputs to $OUT_ABS"
-kg kernels output "$SLUG" -p "$OUT_ABS" -o || echo "output download failed" >&2
+kg kernels output "$SLUG" -p "$OUT_ABS" -o ${PAT:+--file-pattern "$PAT"} || echo "output download failed" >&2
 ls -la "$OUT_ABS"
 log=$(ls "$OUT_ABS"/*.log 2>/dev/null | head -1 || true)
 if [[ -n $log ]]; then

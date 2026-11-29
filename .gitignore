@@ -18,6 +18,9 @@ output/
 *.log
 kaggle/**/output/
 kaggle/**/dataset-metadata.json.bak
+# Generated kernel bundles (cinnamon/neural/bundle.py) and model checkpoints
+kaggle/**/_kernel.py
+*.pt
 
 # Python
 __pycache__/
