@@ -1,0 +1,644 @@
+// Mining session: counts the lattice over an author's books, scores candidates against the
+// background model with every variant, clusters overlapping patterns and builds the report.
+import type { BackgroundModel } from "./background.js";
+import {
+  enumerate, FAM_A, FAM_G, FAM_L, FAM_S, FAM_W, FAMILY_NAMES, keyHasPropn, patternKey, renderKey,
+  specA, specB, specFamily,
+} from "./lattice.js";
+import {
+  bookLevelScores, chunkLevelScores, DEFAULT_SCORE_PARAMS, miaScore, type ScoreParams,
+  type Variant, VARIANTS,
+} from "./scoring.js";
+import { type Doc, F_ALPHA, F_CAPMID, F_FUNC, F_PROPN, tokenize } from "./tokenize.js";
+import { symbols } from "./symbols.js";
+
+export interface TextInput {
+  name: string;
+  text: string;
+}
+
+export interface AnalyzeOptions {
+  variant: Variant;
+  topK: number; // patterns in the report
+  minCount: number; // candidate generator: total author occurrences
+  minBooks: number; // candidate generator: books containing the pattern (capped at n)
+  minRatio: number; // candidate generator: pooled rate ratio
+  candidateBudget: number; // candidates scored at chunk level
+  allowPropn: boolean; // keep names (PROPN slots, capitalised words) in our variants' rankings
+  maxCapShare: number; // W/L patterns capitalised mid-sentence more often than this are names
+  params: ScoreParams;
+  clusterOverlap: number; // share of a pattern's matches inside a cluster to join it
+  clusterCover: number; // share of the cluster head's matches the pattern must touch
+  clusterScan: number; // ranked patterns scanned per report pattern (minimum)
+  clusterScanMax: number; // hard cap on scanned patterns
+  examples: number;
+  occCap: number; // stored occurrences per pattern (spread over books)
+  unattested: number; // number of unattested words to list (0 = off)
+  minLift: number; // a pattern must beat each sub-pattern's rate ratio by this factor
+  subsumeRatio: number; // literal words/phrases at least this distinctive absorb their extensions
+  families: string; // pattern families allowed in rankings (subset of "WLAGS")
+}
+
+export const DEFAULT_OPTIONS: AnalyzeOptions = {
+  variant: "mia",
+  topK: 50,
+  minCount: 5,
+  minBooks: 2,
+  minRatio: 1.2,
+  candidateBudget: 20000,
+  allowPropn: false,
+  maxCapShare: 0.5,
+  params: DEFAULT_SCORE_PARAMS,
+  clusterOverlap: 0.5,
+  clusterCover: 0.1,
+  clusterScan: 6,
+  clusterScanMax: 3000,
+  examples: 5,
+  occCap: 3000,
+  unattested: 20,
+  minLift: 1.25,
+  subsumeRatio: 2,
+  families: "WLAGS",
+};
+
+export interface Occurrences {
+  doc: Int32Array;
+  start: Int32Array;
+  end: Int32Array;
+}
+
+export interface Cluster {
+  head: number; // pool slot with the best score
+  rep: number; // displayed representative
+  members: number[];
+}
+
+export class Session {
+  readonly docs: Doc[];
+  readonly bg: BackgroundModel;
+  readonly opts: AnalyzeOptions;
+  readonly n: number;
+  readonly E: Float64Array;
+  readonly L: number;
+  counts: Uint32Array[] = [];
+  firstDoc!: Int32Array;
+  firstStart!: Int32Array;
+  firstEnd!: Int32Array;
+  specOf!: Uint16Array;
+  capMid!: Uint32Array;
+  unattestedCounts = new Map<number, Uint32Array>();
+  unattestedCap = new Map<number, number>();
+  // candidate pool
+  pool: number[] = []; // bg indices
+  poolOf!: Int32Array;
+  keys: string[] = [];
+  isName = new Uint8Array(0);
+  /** pool slot of the sub-pattern explaining this one, −2 if explained by a non-candidate, −1 if none */
+  explainedBy = new Int32Array(0);
+  scores: Record<string, Float64Array> = {};
+  diag: { minBookAuc: Float64Array; kw: Float64Array; booksWith: Float64Array; ratio: Float64Array } | null = null;
+  perBookAuc: Float64Array[] = [];
+  // chunks
+  chunkDoc!: Int32Array;
+  chunkE!: Float64Array;
+  chunkBase!: Int32Array;
+  nChunks = 0;
+  chunkCounts: Uint16Array | null = null;
+  occ = new Map<number, Occurrences>();
+  timings: Record<string, number> = {};
+
+  constructor(docs: Doc[], bg: BackgroundModel, opts: Partial<AnalyzeOptions> = {}) {
+    this.docs = docs;
+    this.bg = bg;
+    this.opts = { ...DEFAULT_OPTIONS, ...opts, params: { ...DEFAULT_SCORE_PARAMS, ...(opts.params ?? {}) } };
+    this.n = docs.length;
+    this.E = Float64Array.from(docs.map((d) => d.exposure));
+    this.L = bg.header.chunkLen;
+  }
+
+  private time<T>(label: string, f: () => T): T {
+    const t0 = performance.now();
+    const r = f();
+    this.timings[label] = (this.timings[label] ?? 0) + performance.now() - t0;
+    return r;
+  }
+
+  run(): this {
+    this.time("count", () => this.countPass());
+    this.time("prefilter", () => this.prefilterAndPool());
+    this.time("chunks", () => this.chunkPass());
+    this.time("score", () => this.scoreChunks());
+    return this;
+  }
+
+  // ---- pass 1: per-book counts of every background-table pattern -------------------------
+  private countPass() {
+    const bg = this.bg;
+    const size = bg.size;
+    this.counts = this.docs.map(() => new Uint32Array(size));
+    this.firstDoc = new Int32Array(size).fill(-1);
+    this.firstStart = new Int32Array(size);
+    this.firstEnd = new Int32Array(size);
+    this.specOf = new Uint16Array(size);
+    this.capMid = new Uint32Array(size);
+    const lat = bg.header.lattice;
+    const wantUnatt = this.opts.unattested > 0;
+    this.docs.forEach((doc, d) => {
+      const cnt = this.counts[d];
+      const fd = this.firstDoc, fs = this.firstStart, fe = this.firstEnd, so = this.specOf, cm = this.capMid;
+      const flags = doc.flags;
+      enumerate(doc, lat, (h1, h2, spec, start, end) => {
+        const i = bg.lookup(h1, h2);
+        const fam = spec & 15;
+        if (i < 0) {
+          if (wantUnatt && fam === FAM_W && flags[start] & F_ALPHA) {
+            const s = doc.lit[start];
+            let a = this.unattestedCounts.get(s);
+            if (!a) this.unattestedCounts.set(s, (a = new Uint32Array(this.n)));
+            a[d]++;
+            if (flags[start] & F_CAPMID) this.unattestedCap.set(s, (this.unattestedCap.get(s) ?? 0) + 1);
+          }
+          return;
+        }
+        cnt[i]++;
+        if (fd[i] < 0) {
+          fd[i] = d; fs[i] = start; fe[i] = end; so[i] = spec;
+        }
+        if (fam === FAM_W || fam === FAM_L) {
+          for (let t = start; t < end; t++) {
+            if (flags[t] & (F_CAPMID | F_PROPN)) { cm[i]++; break; }
+          }
+        }
+      });
+    });
+  }
+
+  // ---- candidate generator + book-level scores + pool selection -----------------------------
+  private prefilterAndPool() {
+    const { bg, n, opts } = this;
+    const minBooks = Math.min(n, opts.minBooks);
+    const p = opts.params;
+    const x = new Float64Array(n);
+    const totalE = this.E.reduce((a, b) => a + b, 0);
+    const cand: number[] = [];
+    const nameFlag: boolean[] = [];
+    const bookScores: { ratio: number; blatt: number; blattW: number; lcb: number; bookauc: number; booksWith: number; zproxy: number }[] = [];
+    const N = bg.header.nTokens;
+    for (let i = 0; i < bg.size; i++) {
+      let tot = 0, bw = 0;
+      for (let d = 0; d < n; d++) {
+        const c = this.counts[d][i];
+        tot += c;
+        if (c) bw++;
+      }
+      if (tot < opts.minCount || bw < minBooks) continue;
+      const mu = bg.C[i] / N;
+      if (tot / totalE < opts.minRatio * mu) continue;
+      const spec = this.specOf[i];
+      const fam = specFamily(spec);
+      const key = patternKey(this.docs[this.firstDoc[i]], spec, this.firstStart[i], this.firstEnd[i]);
+      // names: a proper-noun slot, or words mostly capitalised mid-sentence (tagger misses)
+      const isName = keyHasPropn(key) || ((fam === FAM_W || fam === FAM_L) && this.capMid[i] > opts.maxCapShare * tot);
+      for (let d = 0; d < n; d++) x[d] = this.counts[d][i];
+      const s = bookLevelScores({ x, E: this.E, mu, kb: bg.kb(i) }, p, fam === FAM_W, isName);
+      nameFlag.push(isName);
+      const rateA = tot / totalE;
+      const zproxy = 1 - Math.exp(-rateA * this.L) - bg.Dc[i] / Math.max(1, bg.header.nChunks);
+      cand.push(i);
+      bookScores.push({ ...s, zproxy });
+    }
+    // sub-pattern explanation (closed-pattern rule): P is explained by a sub-pattern S when
+    // its pooled rate ratio is not at least minLift × that of S.
+    const candPos = new Int32Array(bg.size).fill(-1);
+    cand.forEach((i, j) => (candPos[i] = j));
+    const lr = (i: number) => {
+      let t = 0;
+      for (let d = 0; d < n; d++) t += this.counts[d][i];
+      return Math.log((t + 0.5) / ((bg.C[i] / N) * totalE + 0.5));
+    };
+    const logLift = Math.log(opts.minLift);
+    const explainJ = new Int32Array(cand.length).fill(-1); // −1 none, −2 by a non-candidate
+    for (let j = 0; j < cand.length; j++) {
+      const i = cand[j];
+      const subs = this.subPatterns(i);
+      if (!subs.length) continue;
+      const li = bookScores[j].ratio;
+      let best = -1, bestLift = Infinity;
+      for (const sIdx of subs) {
+        const lift = li - lr(sIdx);
+        if (lift < logLift && lift < bestLift) { best = sIdx; bestLift = lift; }
+      }
+      if (best >= 0) explainJ[j] = candPos[best] >= 0 ? candPos[best] : -2;
+    }
+    // pool = union of the top of each cheap ranking (our rankings skip explained patterns)
+    const budget = opts.candidateBudget;
+    const chosen = new Set<number>();
+    const rankings: (keyof (typeof bookScores)[number])[] = ["lcb", "bookauc", "ratio", "blatt", "blattW", "zproxy"];
+    const per = Math.ceil(budget / rankings.length);
+    const order = cand.map((_, j) => j);
+    for (const r of rankings) {
+      const skipExplained = r === "lcb" || r === "bookauc";
+      order.sort((a, b) => bookScores[b][r] - bookScores[a][r] || bookScores[b].lcb - bookScores[a].lcb);
+      let taken = 0;
+      for (const j of order) {
+        if (taken >= per) break;
+        if (!Number.isFinite(bookScores[j][r])) break;
+        if (skipExplained && explainJ[j] !== -1) continue;
+        if (!chosen.has(j)) chosen.add(j);
+        taken++;
+      }
+    }
+    // explaining roots join the pool
+    for (const j of [...chosen]) {
+      let k = explainJ[j];
+      while (k >= 0 && !chosen.has(k)) { chosen.add(k); k = explainJ[k]; }
+    }
+    const sel = [...chosen].sort((a, b) => a - b);
+    this.pool = sel.map((j) => cand[j]);
+    this.poolOf = new Int32Array(bg.size).fill(-1);
+    this.pool.forEach((i, s) => (this.poolOf[i] = s));
+    const P = this.pool.length;
+    for (const v of VARIANTS) this.scores[v] = new Float64Array(P);
+    this.diag = {
+      minBookAuc: new Float64Array(P), kw: new Float64Array(P), booksWith: new Float64Array(P),
+      ratio: new Float64Array(P),
+    };
+    this.keys = new Array(P);
+    this.isName = new Uint8Array(P);
+    this.explainedBy = new Int32Array(P).fill(-1);
+    sel.forEach((j, s) => {
+      this.isName[s] = nameFlag[j] ? 1 : 0;
+      const e = explainJ[j];
+      this.explainedBy[s] = e === -1 ? -1 : e === -2 ? -2 : this.poolOf[cand[e]];
+      const b = bookScores[j];
+      this.scores.ratio[s] = b.ratio;
+      this.scores.blatt[s] = b.blatt;
+      this.scores.blattW[s] = b.blattW;
+      this.scores.lcb[s] = b.lcb;
+      this.scores.bookauc[s] = b.bookauc;
+      this.diag!.booksWith[s] = b.booksWith;
+      this.diag!.ratio[s] = b.ratio;
+      const i = cand[j];
+      this.keys[s] = patternKey(this.docs[this.firstDoc[i]], this.specOf[i], this.firstStart[i], this.firstEnd[i]);
+    });
+    this.timings.candidates = cand.length;
+  }
+
+  // ---- pass 2: chunk counts for pool patterns ---------------------------------------------
+  private chunkPass() {
+    const L = this.L;
+    const base = new Int32Array(this.n + 1);
+    const cdoc: number[] = [], ce: number[] = [];
+    this.docs.forEach((doc, d) => {
+      base[d] = cdoc.length;
+      const full = Math.floor(doc.exposure / L);
+      if (full === 0) {
+        cdoc.push(d);
+        ce.push(Math.max(1, doc.exposure));
+      } else {
+        for (let c = 0; c < full; c++) {
+          cdoc.push(d);
+          ce.push(L);
+        }
+      }
+    });
+    base[this.n] = cdoc.length;
+    this.chunkBase = base;
+    this.chunkDoc = Int32Array.from(cdoc);
+    this.chunkE = Float64Array.from(ce);
+    const T = (this.nChunks = cdoc.length);
+    const P = this.pool.length;
+    const cc = (this.chunkCounts = new Uint16Array(P * T));
+    const bg = this.bg, poolOf = this.poolOf, lat = bg.header.lattice;
+    this.docs.forEach((doc, d) => {
+      const full = Math.floor(doc.exposure / L);
+      const b0 = base[d];
+      const widx = doc.widx;
+      enumerate(doc, lat, (h1, h2, _spec, start) => {
+        const i = bg.lookup(h1, h2);
+        if (i < 0) return;
+        const s = poolOf[i];
+        if (s < 0) return;
+        let c = 0;
+        if (full > 0) {
+          c = Math.floor(widx[start] / L);
+          if (c >= full) return;
+        }
+        const k = s * T + b0 + c;
+        if (cc[k] < 65535) cc[k]++;
+      });
+    });
+  }
+
+  private scoreChunks() {
+    const P = this.pool.length, T = this.nChunks;
+    const bg = this.bg, p = this.opts.params;
+    const cc = this.chunkCounts!;
+    const book = this.chunkDoc, e = this.chunkE;
+    const nc = Math.max(1, bg.header.nChunks);
+    const mu0 = 1 / bg.header.nTokens;
+    this.perBookAuc = new Array(P);
+    for (let s = 0; s < P; s++) {
+      const i = this.pool[s];
+      const y = cc.subarray(s * T, (s + 1) * T);
+      const r = chunkLevelScores(
+        { y, book, e, nBooks: this.n, L: this.L, mu: bg.C[i] * mu0, kc: bg.kc(i), dfBg: bg.Dc[i] / nc },
+        p,
+      );
+      this.scores.zeta[s] = r.zeta;
+      this.scores.chunkauc[s] = r.chunkauc;
+      this.scores.mia[s] = miaScore(r.chunkauc, r.kw, this.scores.lcb[s], p);
+      this.diag!.minBookAuc[s] = r.minBookAuc;
+      this.diag!.kw[s] = r.kw;
+      this.perBookAuc[s] = r.perBook;
+    }
+  }
+
+  /** Pool slots ranked by a variant (finite scores only), ties broken by LCB. */
+  rank(variant: Variant): number[] {
+    const sc = this.scores[variant];
+    const lcb = this.scores.lcb;
+    const idx: number[] = [];
+    // classical keyness baselines (raw ratio, Zeta) have no name filter
+    const baseline = variant === "ratio" || variant === "zeta" || variant === "blatt" || variant === "blattW";
+    const filterNames = !this.opts.allowPropn && variant !== "ratio" && variant !== "zeta";
+    for (let s = 0; s < this.pool.length; s++) {
+      if (!Number.isFinite(sc[s])) continue;
+      if (filterNames && this.isName[s]) continue;
+      if (!baseline && this.explainedBy[s] !== -1) continue;
+      if (!this.opts.families.includes(this.keys[s][0])) continue;
+      idx.push(s);
+    }
+    idx.sort((a, b) => sc[b] - sc[a] || lcb[b] - lcb[a]);
+    return idx;
+  }
+
+  // ---- pass 3: occurrences of selected patterns ----------------------------------------------
+  collectOccurrences(slots: Iterable<number>): void {
+    const want = new Set<number>();
+    for (const s of slots) if (!this.occ.has(s)) want.add(s);
+    if (!want.size) return;
+    const perDocCap = Math.max(20, Math.ceil(this.opts.occCap / this.n));
+    const acc = new Map<number, { d: number[]; s: number[]; e: number[]; perDoc: number }>();
+    for (const s of want) acc.set(s, { d: [], s: [], e: [], perDoc: 0 });
+    const bg = this.bg, lat = bg.header.lattice;
+    this.docs.forEach((doc, d) => {
+      for (const a of acc.values()) a.perDoc = 0;
+      // keep an even spread within the book: count first, then sample every k-th
+      const tot = new Map<number, number>();
+      for (const s of want) tot.set(s, this.counts[d][this.pool[s]]);
+      const seen = new Map<number, number>();
+      enumerate(doc, lat, (h1, h2, _spec, start, end) => {
+        const i = bg.lookup(h1, h2);
+        if (i < 0) return;
+        const s = this.poolOf[i];
+        if (s < 0 || !want.has(s)) return;
+        const a = acc.get(s)!;
+        const k = seen.get(s) ?? 0;
+        seen.set(s, k + 1);
+        const t = tot.get(s)!;
+        const step = t > perDocCap ? t / perDocCap : 1;
+        if (Math.floor(k / step) !== Math.floor((k + 1) / step) || step === 1) {
+          if (a.perDoc >= perDocCap) return;
+          a.perDoc++;
+          a.d.push(d); a.s.push(start); a.e.push(end);
+        }
+      });
+    });
+    for (const [s, a] of acc) {
+      this.occ.set(s, { doc: Int32Array.from(a.d), start: Int32Array.from(a.s), end: Int32Array.from(a.e) });
+    }
+  }
+
+  /**
+   * Background indices of the sub-patterns of pattern i that generalise it in the same view:
+   * contiguous sub-n-grams (abstract or all-literal for A; literal for L) and the anchors (and
+   * their sub-n-grams) of a gapped template.
+   */
+  subPatterns(i: number): number[] {
+    const spec = this.specOf[i];
+    const fam = specFamily(spec);
+    if (fam === FAM_W || fam === FAM_S) return [];
+    const doc = this.docs[this.firstDoc[i]];
+    const st = this.firstStart[i], en = this.firstEnd[i];
+    const a = specA(spec), b = specB(spec);
+    const out: number[] = [];
+    enumerate(doc, this.bg.header.lattice, (h1, h2, sp, s, e) => {
+      if (e > en || (s === st && e === en)) return;
+      const f = sp & 15;
+      if (f === FAM_G || f === FAM_S) return;
+      if (fam === FAM_G) {
+        if (f !== FAM_W && f !== FAM_L) return;
+        if (!((s >= st && e <= st + a) || (s >= en - b && e <= en))) return;
+      } else if (fam === FAM_L) {
+        if (f !== FAM_L && f !== FAM_W) return;
+      } else if (f !== FAM_A) {
+        for (let t = s; t < e; t++) if (!(doc.flags[t] & F_FUNC)) return;
+      }
+      const k = this.bg.lookup(h1, h2);
+      if (k >= 0) out.push(k);
+    }, st, en);
+    return out;
+  }
+
+  /** Root of the explanation chain of a pool slot (itself if unexplained). */
+  explanationRoot(s: number): number {
+    let r = s;
+    for (let guard = 0; guard < 16 && this.explainedBy[r] >= 0; guard++) r = this.explainedBy[r];
+    return r;
+  }
+
+  /** Collect occurrences for the clustering scans of several variants in one pass. */
+  prefetch(variants: readonly Variant[], k = this.opts.topK): void {
+    const want = new Set<number>();
+    for (const v of variants) for (const s of this.rank(v).slice(0, Math.max(k * this.opts.clusterScan, k))) want.add(s);
+    this.collectOccurrences(want);
+  }
+
+  // ---- redundancy clustering ---------------------------------------------------------------
+  cluster(variant: Variant, k = this.opts.topK): Cluster[] {
+    const ranking = this.rank(variant);
+    // scan the ranking until k clusters exist and at least k·clusterScan patterns were seen
+    const minScan = Math.max(k * this.opts.clusterScan, k);
+    const maxScan = Math.max(minScan, this.opts.clusterScanMax);
+    const inScan = new Set<number>();
+    type C = Cluster & { union: Intervals[]; anchor: number };
+    const clusters: C[] = [];
+    const byAnchor = new Map<number, C>();
+    // subsumption: patterns sharing a distinctive literal sub-pattern (a W/L pattern with rate
+    // ratio ≥ subsumeRatio, e.g. "upon" in "of NOUN upon" and "NOUN upon the NOUN.") are one
+    // habit; the most general such anchor is the group key.
+    const logSub = Math.log(this.opts.subsumeRatio);
+    const isAnchor = (t: number) => (this.keys[t][0] === "W" || this.keys[t][0] === "L") && this.diag!.ratio[t] >= logSub && !this.isName[t];
+    const anchorOf = (q: number): number => {
+      let best = isAnchor(q) ? q : -1;
+      for (const i of this.subPatterns(this.pool[q])) {
+        const t = this.poolOf[i];
+        if (t < 0 || !isAnchor(t)) continue;
+        if (best < 0 || complexity(this.keys[t]) < complexity(this.keys[best])) best = t;
+      }
+      return best;
+    };
+    for (let qi0 = 0; qi0 < ranking.length && qi0 < maxScan; qi0++) {
+      if (qi0 >= minScan && clusters.length >= k) break;
+      if (qi0 % 200 === 0) this.collectOccurrences(ranking.slice(qi0, qi0 + 200));
+      const q = ranking[qi0];
+      inScan.add(q);
+      const oq = this.occ.get(q)!;
+      const qi = toIntervals(oq, this.n);
+      const an = anchorOf(q);
+      let target = an >= 0 ? byAnchor.get(an) : undefined;
+      if (!target) {
+        for (const c of clusters) {
+          if (overlapShare(oq, c.union) < this.opts.clusterOverlap) continue;
+          if (overlapShare(this.occ.get(c.head)!, qi) < this.opts.clusterCover) continue;
+          target = c;
+          break;
+        }
+      }
+      if (!target) {
+        if (clusters.length >= k) continue;
+        target = { head: q, rep: q, members: [], union: qi, anchor: an };
+        clusters.push(target);
+      } else target.union = mergeIntervals(target.union, qi);
+      target.members.push(q);
+      if (an >= 0 && !byAnchor.has(an)) byAnchor.set(an, target);
+    }
+    const sc = this.scores[variant];
+    // explained patterns are shown as members of their root's cluster
+    const clusterOf = new Map<number, number>();
+    clusters.forEach((c, ci) => c.members.forEach((m) => clusterOf.set(m, ci)));
+    const baseline = variant === "ratio" || variant === "zeta" || variant === "blatt" || variant === "blattW";
+    if (!baseline) {
+      const explained: number[] = [];
+      for (let s = 0; s < this.pool.length; s++) if (this.explainedBy[s] >= 0 && Number.isFinite(sc[s])) explained.push(s);
+      explained.sort((x, y) => sc[y] - sc[x]);
+      for (const s of explained) {
+        const ci = clusterOf.get(this.explanationRoot(s));
+        if (ci !== undefined && clusters[ci].members.length < 40) clusters[ci].members.push(s);
+      }
+    }
+    for (const c of clusters) {
+      if (c.anchor >= 0 && inScan.has(c.anchor) && c.members.includes(c.anchor)) {
+        c.rep = c.anchor; // the shared word/phrase itself ranks: show it
+        continue;
+      }
+      // otherwise the simplest of the cluster's three best-scoring unexplained members
+      const top = c.members.filter((m) => baseline || this.explainedBy[m] === -1).sort((a, b) => sc[b] - sc[a]).slice(0, 3);
+      top.sort((a, b) => complexity(this.keys[a]) - complexity(this.keys[b]) || sc[b] - sc[a]);
+      c.rep = top[0];
+    }
+    return clusters.map(({ head, rep, members }) => ({ head, rep, members }));
+  }
+
+  /** Per-book counts of a pool slot. */
+  bookCounts(s: number): number[] {
+    const i = this.pool[s];
+    return this.counts.map((c) => c[i]);
+  }
+
+  /**
+   * Lattice patterns matching inside a character range of one document (for mapping neural
+   * attribution spans to patterns). Returns every occurrence overlapping [charStart, charEnd)
+   * with its key, background presence and, when the pattern was scored, its scores.
+   */
+  patternsInRange(docIndex: number, charStart: number, charEnd: number, variant: Variant = this.opts.variant) {
+    const doc = this.docs[docIndex];
+    let from = 0;
+    while (from < doc.n && doc.ce[from] <= charStart) from++;
+    from = Math.max(0, from - 8); // n-grams starting a few tokens earlier can reach in
+    let to = from;
+    while (to < doc.n && doc.cs[to] < charEnd) to++;
+    const out: {
+      key: string; rendering: string; family: string; charStart: number; charEnd: number;
+      inBackground: boolean; score: number | null; rank: number | null;
+    }[] = [];
+    const ranking = this.rank(variant);
+    const rankOf = new Map<number, number>();
+    ranking.forEach((s, r) => rankOf.set(s, r + 1));
+    enumerate(doc, this.bg.header.lattice, (h1, h2, spec, start, end) => {
+      const cs = doc.cs[start], ce = doc.ce[end - 1];
+      if (ce <= charStart || cs >= charEnd) return;
+      const i = this.bg.lookup(h1, h2);
+      const s = i >= 0 ? this.poolOf[i] : -1;
+      const key = patternKey(doc, spec, start, end);
+      out.push({
+        key, rendering: renderKey(key), family: FAMILY_NAMES[specFamily(spec)], charStart: cs, charEnd: ce,
+        inBackground: i >= 0, score: s >= 0 ? this.scores[variant][s] : null, rank: s >= 0 ? rankOf.get(s) ?? null : null,
+      });
+    }, from, to);
+    return out;
+  }
+}
+
+// ---- interval helpers (per document, sorted, merged) -----------------------------------------
+
+export type Intervals = { s: Int32Array; e: Int32Array };
+
+function toIntervals(o: Occurrences, nDocs: number): Intervals[] {
+  const per: [number, number][][] = Array.from({ length: nDocs }, () => []);
+  for (let j = 0; j < o.doc.length; j++) per[o.doc[j]].push([o.start[j], o.end[j]]);
+  return per.map(merge);
+}
+
+function merge(list: [number, number][]): Intervals {
+  list.sort((a, b) => a[0] - b[0]);
+  const s: number[] = [], e: number[] = [];
+  for (const [a, b] of list) {
+    if (s.length && a <= e[e.length - 1]) e[e.length - 1] = Math.max(e[e.length - 1], b);
+    else { s.push(a); e.push(b); }
+  }
+  return { s: Int32Array.from(s), e: Int32Array.from(e) };
+}
+
+function mergeIntervals(a: Intervals[], b: Intervals[]): Intervals[] {
+  return a.map((x, d) => {
+    const l: [number, number][] = [];
+    for (let i = 0; i < x.s.length; i++) l.push([x.s[i], x.e[i]]);
+    for (let i = 0; i < b[d].s.length; i++) l.push([b[d].s[i], b[d].e[i]]);
+    return merge(l);
+  });
+}
+
+/** Share of occurrences that intersect (share ≥ 1 token with) some interval of the set. */
+function overlapShare(o: Occurrences, set: Intervals[]): number {
+  if (!o.doc.length) return 0;
+  let hit = 0;
+  for (let j = 0; j < o.doc.length; j++) {
+    const iv = set[o.doc[j]];
+    const a = o.start[j], b = o.end[j];
+    // last interval with start < b
+    let lo = 0, hi = iv.s.length - 1, k = -1;
+    while (lo <= hi) {
+      const m = (lo + hi) >> 1;
+      if (iv.s[m] < b) { k = m; lo = m + 1; } else hi = m - 1;
+    }
+    if (k >= 0 && iv.e[k] > a) hit++;
+  }
+  return hit / o.doc.length;
+}
+
+/** Readability cost of a key: abstract slots and gaps cost more than literal words. */
+export function complexity(key: string): number {
+  const body = key.slice(2).split(" ");
+  let c = 0;
+  for (const t of body) {
+    if (t === "…") c += 1.5;
+    else if (/^[A-Z]+$/.test(t) && t !== "I") c += 1;
+    else c += 0.6;
+  }
+  return c;
+}
+
+// ---- public entry points ---------------------------------------------------------------------
+
+export function mineDocs(docs: Doc[], bg: BackgroundModel, opts: Partial<AnalyzeOptions> = {}): Session {
+  if (docs.length < 2) throw new Error("need at least 2 texts (3 or more recommended)");
+  return new Session(docs, bg, opts).run();
+}
+
+export function tokenizeAll(texts: TextInput[]): Doc[] {
+  return texts.map((t) => tokenize(t.name, t.text));
+}
+
+export { specA, specB, FAM_A, FAM_G, symbols };
