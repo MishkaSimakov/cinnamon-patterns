@@ -1,0 +1,12 @@
+{
+  "queues": [
+    [{"name": "plain", "variant": "plain",
+      "args": ["--epochs", "3", "--ig-per-book", "20", "--ig-steps", "40", "--probe-base"]},
+     {"name": "adv_mask", "variant": "adv_mask",
+      "args": ["--epochs", "3", "--ig-per-book", "20", "--ig-steps", "40"]}],
+    [{"name": "adv", "variant": "adv",
+      "args": ["--epochs", "3", "--ig-per-book", "20", "--ig-steps", "40"]},
+     {"name": "mask", "variant": "mask",
+      "args": ["--epochs", "3", "--ig-per-book", "20", "--ig-steps", "40"]}]
+  ]
+}
