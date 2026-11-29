@@ -1,0 +1,39 @@
+# Corpora and derived data (rebuilt by scripts/fetch_corpus.py; hosted on Kaggle)
+data/
+*.zip
+
+# Secrets
+*.token
+access_token
+kaggle.json
+.env
+.env.*
+*.pem
+*.key
+
+# Run outputs: test runs, smoke runs, Kaggle kernel outputs
+runs/
+outputs/
+output/
+*.log
+kaggle/**/output/
+kaggle/**/dataset-metadata.json.bak
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+.cache/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
