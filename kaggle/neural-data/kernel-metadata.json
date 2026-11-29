@@ -1,0 +1,14 @@
+{
+  "id": "mishasimakov/cinnamon-neural-data",
+  "title": "cinnamon-neural-data",
+  "code_file": "_kernel.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": ["mishasimakov/cinnamon-corpus"],
+  "competition_sources": [],
+  "kernel_sources": []
+}
