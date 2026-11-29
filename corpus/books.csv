@@ -1,0 +1,489 @@
+author,author_slug,title,book_slug,gutenberg_id,year,series,role,kind,author_birth,catalog_title
+Edgar Rice Burroughs,edgar-rice-burroughs,A Princess of Mars,a-princess-of-mars,62,1912,Barsoom,target,,,A princess of Mars
+Edgar Rice Burroughs,edgar-rice-burroughs,The Gods of Mars,the-gods-of-mars,64,1918,Barsoom,target,,,The gods of Mars
+Edgar Rice Burroughs,edgar-rice-burroughs,The Warlord of Mars,the-warlord-of-mars,68,1919,Barsoom,target,,,The warlord of Mars
+Edgar Rice Burroughs,edgar-rice-burroughs,"Thuvia, Maid of Mars",thuvia-maid-of-mars,72,1920,Barsoom,target,,,"Thuvia, maid of Mars"
+Edgar Rice Burroughs,edgar-rice-burroughs,The Chessmen of Mars,the-chessmen-of-mars,1153,1922,Barsoom,target,,,The Chessmen of Mars
+Edgar Rice Burroughs,edgar-rice-burroughs,Tarzan of the Apes,tarzan-of-the-apes,78,1914,Tarzan,target,,,Tarzan of the Apes
+Edgar Rice Burroughs,edgar-rice-burroughs,The Return of Tarzan,the-return-of-tarzan,81,1915,Tarzan,target,,,The Return of Tarzan
+Edgar Rice Burroughs,edgar-rice-burroughs,The Beasts of Tarzan,the-beasts-of-tarzan,85,1916,Tarzan,target,,,The Beasts of Tarzan
+Edgar Rice Burroughs,edgar-rice-burroughs,The Son of Tarzan,the-son-of-tarzan,90,1917,Tarzan,target,,,The Son of Tarzan
+Edgar Rice Burroughs,edgar-rice-burroughs,At the Earth's Core,at-the-earth-s-core,123,1914,Pellucidar,target,,,At the Earth's Core
+Edgar Rice Burroughs,edgar-rice-burroughs,The Land That Time Forgot,the-land-that-time-forgot,551,1924,Caspak,target,,,The Land That Time Forgot
+Edgar Rice Burroughs,edgar-rice-burroughs,The Mucker,the-mucker,331,1921,,target,,,The Mucker
+Edgar Rice Burroughs,edgar-rice-burroughs,The Monster Men,the-monster-men,96,1929,,target,,,The Monster Men
+Edgar Rice Burroughs,edgar-rice-burroughs,The Outlaw of Torn,the-outlaw-of-torn,369,1927,,target,,,The outlaw of Torn
+L. Frank Baum,l-frank-baum,The Wonderful Wizard of Oz,the-wonderful-wizard-of-oz,55,1900,Oz,target,,,The Wonderful Wizard of Oz
+L. Frank Baum,l-frank-baum,The Marvelous Land of Oz,the-marvelous-land-of-oz,54,1904,Oz,target,,,The Marvelous Land of Oz
+L. Frank Baum,l-frank-baum,Ozma of Oz,ozma-of-oz,486,1907,Oz,target,,,"Ozma of Oz  A Record of Her Adventures with Dorothy Gale of Kansas, the Yellow Hen, the Scarecrow, the Tin Woodman, Tiktok, the Cowardly Lion, and the Hungry Tiger; Besides Other Good People too Numerous to Mention Faithfully Recorded Herein"
+L. Frank Baum,l-frank-baum,Dorothy and the Wizard in Oz,dorothy-and-the-wizard-in-oz,420,1908,Oz,target,,,Dorothy and the Wizard in Oz
+L. Frank Baum,l-frank-baum,The Road to Oz,the-road-to-oz,485,1909,Oz,target,,,The Road to Oz
+L. Frank Baum,l-frank-baum,The Emerald City of Oz,the-emerald-city-of-oz,517,1910,Oz,target,,,The Emerald City of Oz
+L. Frank Baum,l-frank-baum,The Patchwork Girl of Oz,the-patchwork-girl-of-oz,955,1913,Oz,target,,,The Patchwork Girl of Oz
+L. Frank Baum,l-frank-baum,The Master Key,the-master-key,436,1901,,target,,,The Master Key  An Electrical Fairy Tale Founded Upon the Mysteries of Electricity
+L. Frank Baum,l-frank-baum,The Life and Adventures of Santa Claus,the-life-and-adventures-of-santa-claus,520,1902,,target,,,The Life and Adventures of Santa Claus
+L. Frank Baum,l-frank-baum,The Enchanted Island of Yew,the-enchanted-island-of-yew,518,1903,,target,,,The Enchanted Island of Yew  Whereon Prince Marvel Encountered the High Ki of Twi and Other Surprising People
+L. Frank Baum,l-frank-baum,Queen Zixi of Ix,queen-zixi-of-ix,55737,1905,,target,,,"Queen Zixi of Ix; Or, the Story of the Magic Cloak"
+L. Frank Baum,l-frank-baum,John Dough and the Cherub,john-dough-and-the-cherub,47166,1906,,target,,,John Dough and the Cherub
+L. Frank Baum,l-frank-baum,The Sea Fairies,the-sea-fairies,4358,1911,Trot,target,,,The Sea Fairies
+L. Frank Baum,l-frank-baum,Sky Island,sky-island,4356,1912,Trot,target,,,Sky Island  Being the further exciting adventures of Trot and Cap'n Bill after their visit to the sea fairies
+Arthur Conan Doyle,arthur-conan-doyle,A Study in Scarlet,a-study-in-scarlet,244,1887,Sherlock Holmes,target,,,A Study in Scarlet
+Arthur Conan Doyle,arthur-conan-doyle,The Sign of the Four,the-sign-of-the-four,2097,1890,Sherlock Holmes,target,,,The Sign of the Four
+Arthur Conan Doyle,arthur-conan-doyle,The Adventures of Sherlock Holmes,the-adventures-of-sherlock-holmes,1661,1892,Sherlock Holmes,target,,,The Adventures of Sherlock Holmes
+Arthur Conan Doyle,arthur-conan-doyle,The Memoirs of Sherlock Holmes,the-memoirs-of-sherlock-holmes,834,1894,Sherlock Holmes,target,,,The Memoirs of Sherlock Holmes
+Arthur Conan Doyle,arthur-conan-doyle,The Hound of the Baskervilles,the-hound-of-the-baskervilles,2852,1902,Sherlock Holmes,target,,,The Hound of the Baskervilles
+Arthur Conan Doyle,arthur-conan-doyle,The Return of Sherlock Holmes,the-return-of-sherlock-holmes,108,1905,Sherlock Holmes,target,,,The Return of Sherlock Holmes
+Arthur Conan Doyle,arthur-conan-doyle,The Lost World,the-lost-world,139,1912,Professor Challenger,target,,,The Lost World
+Arthur Conan Doyle,arthur-conan-doyle,The White Company,the-white-company,903,1891,,target,,,The White Company
+Arthur Conan Doyle,arthur-conan-doyle,Micah Clarke,micah-clarke,9504,1889,,target,,,"Micah Clarke  His Statement as made to his three grandchildren Joseph, Gervas and Reuben During the Hard Winter of 1734"
+Arthur Conan Doyle,arthur-conan-doyle,Rodney Stone,rodney-stone,5148,1896,,target,,,Rodney Stone
+Arthur Conan Doyle,arthur-conan-doyle,The Exploits of Brigadier Gerard,the-exploits-of-brigadier-gerard,11247,1896,Brigadier Gerard,target,,,The Exploits of Brigadier Gerard
+Arthur Conan Doyle,arthur-conan-doyle,The Refugees,the-refugees,11413,1893,,target,,,The Refugees  A Tale of Two Continents
+Charles Dickens,charles-dickens,The Pickwick Papers,the-pickwick-papers,580,1837,,target,,,The Pickwick Papers
+Charles Dickens,charles-dickens,Oliver Twist,oliver-twist,730,1838,,target,,,Oliver Twist
+Charles Dickens,charles-dickens,Nicholas Nickleby,nicholas-nickleby,967,1839,,target,,,Nicholas Nickleby
+Charles Dickens,charles-dickens,A Christmas Carol,a-christmas-carol,19337,1843,,target,,,A Christmas Carol
+Charles Dickens,charles-dickens,David Copperfield,david-copperfield,766,1850,,target,,,David Copperfield
+Charles Dickens,charles-dickens,Bleak House,bleak-house,1023,1853,,target,,,Bleak House
+Charles Dickens,charles-dickens,Hard Times,hard-times,786,1854,,target,,,Hard Times
+Charles Dickens,charles-dickens,A Tale of Two Cities,a-tale-of-two-cities,98,1859,,target,,,A Tale of Two Cities
+Charles Dickens,charles-dickens,Great Expectations,great-expectations,1400,1861,,target,,,Great Expectations
+Charles Dickens,charles-dickens,Our Mutual Friend,our-mutual-friend,883,1865,,target,,,Our Mutual Friend
+Jane Austen,jane-austen,Sense and Sensibility,sense-and-sensibility,161,1811,,target,,,Sense and Sensibility
+Jane Austen,jane-austen,Pride and Prejudice,pride-and-prejudice,1342,1813,,target,,,Pride and Prejudice
+Jane Austen,jane-austen,Mansfield Park,mansfield-park,141,1814,,target,,,Mansfield Park
+Jane Austen,jane-austen,Emma,emma,158,1815,,target,,,Emma
+Jane Austen,jane-austen,Northanger Abbey,northanger-abbey,121,1817,,target,,,Northanger Abbey
+Jane Austen,jane-austen,Persuasion,persuasion,105,1817,,target,,,Persuasion
+Jane Austen,jane-austen,Lady Susan,lady-susan,946,1871,,target,,,Lady Susan
+Mark Twain,mark-twain,The Adventures of Tom Sawyer,the-adventures-of-tom-sawyer,74,1876,Tom Sawyer,target,,,"The Adventures of Tom Sawyer, Complete"
+Mark Twain,mark-twain,Adventures of Huckleberry Finn,adventures-of-huckleberry-finn,76,1884,Tom Sawyer,target,,,Adventures of Huckleberry Finn
+Mark Twain,mark-twain,Tom Sawyer Abroad,tom-sawyer-abroad,91,1894,Tom Sawyer,target,,,Tom Sawyer Abroad
+Mark Twain,mark-twain,"Tom Sawyer, Detective",tom-sawyer-detective,93,1896,Tom Sawyer,target,,,"Tom Sawyer, Detective"
+Mark Twain,mark-twain,A Connecticut Yankee in King Arthur's Court,a-connecticut-yankee-in-king-arthur-s-court,86,1889,,target,,,A Connecticut Yankee in King Arthur's Court
+Mark Twain,mark-twain,The Prince and the Pauper,the-prince-and-the-pauper,1837,1881,,target,,,The Prince and the Pauper
+Mark Twain,mark-twain,The Tragedy of Pudd'nhead Wilson,the-tragedy-of-pudd-nhead-wilson,102,1894,,target,,,The Tragedy of Pudd'nhead Wilson
+Mark Twain,mark-twain,The Innocents Abroad,the-innocents-abroad,3176,1869,,target,,,The Innocents Abroad
+Mark Twain,mark-twain,Roughing It,roughing-it,3177,1872,,target,,,Roughing It
+Mark Twain,mark-twain,Life on the Mississippi,life-on-the-mississippi,245,1883,,target,,,Life on the Mississippi
+Mark Twain,mark-twain,Personal Recollections of Joan of Arc,personal-recollections-of-joan-of-arc,2874+2875,1896,,target,,,Personal Recollections of Joan of Arc — Volume 1
+Henry James,henry-james,The American,the-american,177,1877,,target,,,The American
+Henry James,henry-james,Daisy Miller,daisy-miller,208,1878,,target,,,Daisy Miller: A Study
+Henry James,henry-james,Washington Square,washington-square,2870,1880,,target,,,Washington Square
+Henry James,henry-james,The Portrait of a Lady,the-portrait-of-a-lady,2833+2834,1881,,target,,,The Portrait of a Lady — Volume 1
+Henry James,henry-james,The Bostonians,the-bostonians,19717+19718,1886,,target,,,"The Bostonians, Vol. I (of II)"
+Henry James,henry-james,What Maisie Knew,what-maisie-knew,7118,1897,,target,,,What Maisie Knew
+Henry James,henry-james,The Turn of the Screw,the-turn-of-the-screw,209,1898,,target,,,The Turn of the Screw
+Henry James,henry-james,The Wings of the Dove,the-wings-of-the-dove,29452+30059,1902,,target,,,"The Wings of the Dove, Volume 1 of 2"
+Henry James,henry-james,The Ambassadors,the-ambassadors,432,1903,,target,,,The Ambassadors
+Henry James,henry-james,The Golden Bowl,the-golden-bowl,4264,1904,,target,,,The Golden Bowl — Complete
+Jack London,jack-london,The Call of the Wild,the-call-of-the-wild,215,1903,,target,,,The call of the wild
+Jack London,jack-london,The Sea-Wolf,the-sea-wolf,1074,1904,,target,,,The Sea-Wolf
+Jack London,jack-london,White Fang,white-fang,910,1906,,target,,,White Fang
+Jack London,jack-london,Before Adam,before-adam,310,1907,,target,,,Before Adam
+Jack London,jack-london,The Iron Heel,the-iron-heel,1164,1908,,target,,,The iron heel
+Jack London,jack-london,Martin Eden,martin-eden,1056,1909,,target,,,Martin Eden
+Jack London,jack-london,Burning Daylight,burning-daylight,746,1910,,target,,,Burning Daylight
+Jack London,jack-london,Smoke Bellew,smoke-bellew,1596,1912,,target,,,Smoke Bellew
+Jack London,jack-london,The Valley of the Moon,the-valley-of-the-moon,1449,1913,,target,,,The Valley of the Moon
+Jack London,jack-london,The Star Rover,the-star-rover,1162,1915,,target,,,The Jacket (The Star-Rover)
+Thomas Hardy,thomas-hardy,Under the Greenwood Tree,under-the-greenwood-tree,2662,1872,Wessex,target,,,"Under the Greenwood Tree; Or, The Mellstock Quire  A Rural Painting of the Dutch School"
+Thomas Hardy,thomas-hardy,A Pair of Blue Eyes,a-pair-of-blue-eyes,224,1873,Wessex,target,,,A pair of blue eyes
+Thomas Hardy,thomas-hardy,Far from the Madding Crowd,far-from-the-madding-crowd,27,1874,Wessex,target,,,Far from the Madding Crowd
+Thomas Hardy,thomas-hardy,The Return of the Native,the-return-of-the-native,122,1878,Wessex,target,,,The Return of the Native
+Thomas Hardy,thomas-hardy,Two on a Tower,two-on-a-tower,3146,1882,Wessex,target,,,Two on a Tower
+Thomas Hardy,thomas-hardy,The Mayor of Casterbridge,the-mayor-of-casterbridge,143,1886,Wessex,target,,,The Mayor of Casterbridge
+Thomas Hardy,thomas-hardy,The Woodlanders,the-woodlanders,482,1887,Wessex,target,,,The Woodlanders
+Thomas Hardy,thomas-hardy,Tess of the d'Urbervilles,tess-of-the-d-urbervilles,110,1891,Wessex,target,,,Tess of the d'Urbervilles: A Pure Woman
+Thomas Hardy,thomas-hardy,Jude the Obscure,jude-the-obscure,153,1895,Wessex,target,,,Jude the Obscure
+Joseph Conrad,joseph-conrad,Almayer's Folly,almayer-s-folly,720,1895,,target,,,Almayer's Folly: A Story of an Eastern River
+Joseph Conrad,joseph-conrad,An Outcast of the Islands,an-outcast-of-the-islands,638,1896,,target,,,An Outcast of the Islands
+Joseph Conrad,joseph-conrad,Heart of Darkness,heart-of-darkness,219,1899,,target,,,Heart of Darkness
+Joseph Conrad,joseph-conrad,Lord Jim,lord-jim,5658,1900,,target,,,Lord Jim
+Joseph Conrad,joseph-conrad,Typhoon,typhoon,1142,1902,,target,,,Typhoon
+Joseph Conrad,joseph-conrad,Nostromo,nostromo,2021,1904,,target,,,Nostromo: A Tale of the Seaboard
+Joseph Conrad,joseph-conrad,The Secret Agent,the-secret-agent,974,1907,,target,,,The Secret Agent: A Simple Tale
+Joseph Conrad,joseph-conrad,Under Western Eyes,under-western-eyes,2480,1911,,target,,,Under Western Eyes
+Joseph Conrad,joseph-conrad,Chance,chance,1476,1913,,target,,,Chance: A Tale in Two Parts
+Joseph Conrad,joseph-conrad,Victory,victory,6378,1915,,target,,,Victory: An Island Tale
+H. G. Wells,h-g-wells,The Time Machine,the-time-machine,35,1895,,target,,,The Time Machine
+H. G. Wells,h-g-wells,The Island of Doctor Moreau,the-island-of-doctor-moreau,159,1896,,target,,,The island of Doctor Moreau
+H. G. Wells,h-g-wells,The Invisible Man,the-invisible-man,5230,1897,,target,,,The Invisible Man: A Grotesque Romance
+H. G. Wells,h-g-wells,The War of the Worlds,the-war-of-the-worlds,36,1898,,target,,,The war of the worlds
+H. G. Wells,h-g-wells,The First Men in the Moon,the-first-men-in-the-moon,1013,1901,,target,,,The First Men in the Moon
+H. G. Wells,h-g-wells,The Food of the Gods,the-food-of-the-gods,11696,1904,,target,,,The Food of the Gods and How It Came to Earth
+H. G. Wells,h-g-wells,Kipps,kipps,39162,1905,,target,,,Kipps: The Story of a Simple Soul
+H. G. Wells,h-g-wells,In the Days of the Comet,in-the-days-of-the-comet,3797,1906,,target,,,In the Days of the Comet
+H. G. Wells,h-g-wells,Tono-Bungay,tono-bungay,718,1909,,target,,,Tono-Bungay
+H. G. Wells,h-g-wells,Ann Veronica,ann-veronica,524,1909,,target,,,Ann Veronica: A Modern Love Story
+H. G. Wells,h-g-wells,The History of Mr. Polly,the-history-of-mr-polly,7308,1910,,target,,,The History of Mr. Polly
+Robert Louis Stevenson,robert-louis-stevenson,New Arabian Nights,new-arabian-nights,839,1882,,target,,,New Arabian Nights
+Robert Louis Stevenson,robert-louis-stevenson,Treasure Island,treasure-island,120,1883,,target,,,Treasure Island
+Robert Louis Stevenson,robert-louis-stevenson,Prince Otto,prince-otto,372,1885,,target,,,"Prince Otto, a Romance"
+Robert Louis Stevenson,robert-louis-stevenson,The Strange Case of Dr. Jekyll and Mr. Hyde,the-strange-case-of-dr-jekyll-and-mr-hyde,42,1886,,target,,,The strange case of Dr. Jekyll and Mr. Hyde
+Robert Louis Stevenson,robert-louis-stevenson,Kidnapped,kidnapped,421,1886,David Balfour,target,,,Kidnapped
+Robert Louis Stevenson,robert-louis-stevenson,David Balfour,david-balfour,14133,1893,David Balfour,target,,,"David Balfour  Being Memoirs Of His Adventures At Home And Abroad, The Second Part: In Which Are Set Forth His Misfortunes Anent The Appin Murder; His Troubles With Lord Advocate Grant; Captivity On The Bass Rock; Journey Into Holland And France; And Singular Relations With James More Drummond Or Macgregor, A Son Of The Notorious Rob Roy, And His Daughter Catriona"
+Robert Louis Stevenson,robert-louis-stevenson,The Black Arrow,the-black-arrow,848,1888,,target,,,The Black Arrow: A Tale of the Two Roses
+Robert Louis Stevenson,robert-louis-stevenson,The Master of Ballantrae,the-master-of-ballantrae,864,1889,,target,,,The Master of Ballantrae: A Winter's Tale
+Robert Louis Stevenson,robert-louis-stevenson,Weir of Hermiston,weir-of-hermiston,380,1896,,target,,,Weir of Hermiston: An Unfinished Romance
+Robert Louis Stevenson,robert-louis-stevenson,St. Ives,st-ives,322,1897,,target,,,St. Ives: Being the Adventures of a French Prisoner in England
+Herman Melville,herman-melville,Typee,typee,28656,1846,,target,,,Typee
+Herman Melville,herman-melville,Omoo,omoo,4045,1847,,target,,,Omoo: Adventures in the South Seas
+Herman Melville,herman-melville,Redburn,redburn,8118,1849,,target,,,Redburn. His First Voyage  Being the Sailor Boy Confessions and Reminiscences of the Son-Of-A-Gentleman in the Merchant Navy
+Herman Melville,herman-melville,White Jacket,white-jacket,10712,1850,,target,,,"White Jacket; Or, The World on a Man-of-War"
+Herman Melville,herman-melville,Moby Dick,moby-dick,15,1851,,target,,,"Moby-Dick; or, The Whale"
+Herman Melville,herman-melville,Pierre,pierre,34970,1852,,target,,,Pierre; or The Ambiguities
+Herman Melville,herman-melville,Israel Potter,israel-potter,15422,1855,,target,,,Israel Potter: His Fifty Years of Exile
+Herman Melville,herman-melville,The Piazza Tales,the-piazza-tales,15859,1856,,target,,,The Piazza Tales
+Herman Melville,herman-melville,The Confidence-Man,the-confidence-man,21816,1857,,target,,,The Confidence-Man: His Masquerade
+Nathaniel Hawthorne,nathaniel-hawthorne,Fanshawe,fanshawe,7085,1828,,target,,,Fanshawe
+Nathaniel Hawthorne,nathaniel-hawthorne,Twice Told Tales,twice-told-tales,508,1837,,target,,,Twice-Told Tales
+Nathaniel Hawthorne,nathaniel-hawthorne,Mosses from an Old Manse,mosses-from-an-old-manse,512,1846,,target,,,Mosses from an old manse
+Nathaniel Hawthorne,nathaniel-hawthorne,The Scarlet Letter,the-scarlet-letter,33,1850,,target,,,The Scarlet Letter
+Nathaniel Hawthorne,nathaniel-hawthorne,The House of the Seven Gables,the-house-of-the-seven-gables,77,1851,,target,,,The House of the Seven Gables
+Nathaniel Hawthorne,nathaniel-hawthorne,A Wonder-Book for Girls and Boys,a-wonder-book-for-girls-and-boys,32242,1852,Wonder-Book,target,,,A Wonder Book for Girls & Boys
+Nathaniel Hawthorne,nathaniel-hawthorne,The Blithedale Romance,the-blithedale-romance,2081,1852,,target,,,The Blithedale Romance
+Nathaniel Hawthorne,nathaniel-hawthorne,Tanglewood Tales,tanglewood-tales,976,1853,Wonder-Book,target,,,Tanglewood Tales
+Nathaniel Hawthorne,nathaniel-hawthorne,The Marble Faun,the-marble-faun,2181+2182,1860,,target,,,"The Marble Faun; Or, The Romance of Monte Beni - Volume 1"
+Rudyard Kipling,rudyard-kipling,Plain Tales from the Hills,plain-tales-from-the-hills,1858,1888,,target,,,Plain Tales from the Hills
+Rudyard Kipling,rudyard-kipling,The Light That Failed,the-light-that-failed,2876,1891,,target,,,The Light That Failed
+Rudyard Kipling,rudyard-kipling,The Jungle Book,the-jungle-book,236,1894,Jungle Book,target,,,The Jungle Book
+Rudyard Kipling,rudyard-kipling,The Second Jungle Book,the-second-jungle-book,1937,1895,Jungle Book,target,,,The Second Jungle Book
+Rudyard Kipling,rudyard-kipling,Captains Courageous,captains-courageous,2186,1897,,target,,,"""Captains Courageous"": A Story of the Grand Banks"
+Rudyard Kipling,rudyard-kipling,Stalky & Co.,stalky-co,3006,1899,,target,,,Stalky & Co.
+Rudyard Kipling,rudyard-kipling,Kim,kim,2226,1901,,target,,,Kim
+Rudyard Kipling,rudyard-kipling,Just So Stories,just-so-stories,2781,1902,,target,,,Just so stories
+Rudyard Kipling,rudyard-kipling,Puck of Pook's Hill,puck-of-pook-s-hill,557,1906,Puck,target,,,Puck of Pook's Hill
+Rudyard Kipling,rudyard-kipling,Rewards and Fairies,rewards-and-fairies,556,1910,Puck,target,,,Rewards and Fairies
+Edith Wharton,edith-wharton,The Valley of Decision,the-valley-of-decision,4327,1902,,target,,,The Valley of Decision
+Edith Wharton,edith-wharton,The House of Mirth,the-house-of-mirth,284,1905,,target,,,The House of Mirth
+Edith Wharton,edith-wharton,The Fruit of the Tree,the-fruit-of-the-tree,19191,1907,,target,,,The Fruit of the Tree
+Edith Wharton,edith-wharton,Ethan Frome,ethan-frome,4517,1911,,target,,,Ethan Frome
+Edith Wharton,edith-wharton,The Reef,the-reef,283,1912,,target,,,The Reef
+Edith Wharton,edith-wharton,The Custom of the Country,the-custom-of-the-country,11052,1913,,target,,,The Custom of the Country
+Edith Wharton,edith-wharton,Summer,summer,166,1917,,target,,,Summer
+Edith Wharton,edith-wharton,The Age of Innocence,the-age-of-innocence,541,1920,,target,,,The Age of Innocence
+Edith Wharton,edith-wharton,The Glimpses of the Moon,the-glimpses-of-the-moon,1263,1922,,target,,,The Glimpses of the Moon
+George Eliot,george-eliot,Scenes of Clerical Life,scenes-of-clerical-life,17780,1858,,target,,,Scenes of Clerical Life
+George Eliot,george-eliot,Adam Bede,adam-bede,507,1859,,target,,,Adam Bede
+George Eliot,george-eliot,The Mill on the Floss,the-mill-on-the-floss,6688,1860,,target,,,The Mill on the Floss
+George Eliot,george-eliot,Silas Marner,silas-marner,550,1861,,target,,,Silas Marner
+George Eliot,george-eliot,Romola,romola,24020,1863,,target,,,Romola
+George Eliot,george-eliot,"Felix Holt, the Radical",felix-holt-the-radical,40882,1866,,target,,,"Felix Holt, the Radical"
+George Eliot,george-eliot,Middlemarch,middlemarch,145,1871,,target,,,Middlemarch
+George Eliot,george-eliot,Daniel Deronda,daniel-deronda,7469,1876,,target,,,Daniel Deronda
+Anthony Trollope,anthony-trollope,The Warden,the-warden,619,1855,Barsetshire,target,,,The Warden
+Anthony Trollope,anthony-trollope,Barchester Towers,barchester-towers,2432,1857,Barsetshire,target,,,Barchester Towers
+Anthony Trollope,anthony-trollope,Doctor Thorne,doctor-thorne,3166,1858,Barsetshire,target,,,Doctor Thorne
+Anthony Trollope,anthony-trollope,Framley Parsonage,framley-parsonage,2860,1861,Barsetshire,target,,,Framley Parsonage
+Anthony Trollope,anthony-trollope,The Small House at Allington,the-small-house-at-allington,4599,1864,Barsetshire,target,,,The Small House at Allington
+Anthony Trollope,anthony-trollope,The Last Chronicle of Barset,the-last-chronicle-of-barset,3045,1867,Barsetshire,target,,,The Last Chronicle of Barset
+Anthony Trollope,anthony-trollope,Orley Farm,orley-farm,23000,1862,,target,,,Orley Farm
+Anthony Trollope,anthony-trollope,Can You Forgive Her?,can-you-forgive-her,19500,1864,Palliser,target,,,Can You Forgive Her?
+Anthony Trollope,anthony-trollope,Phineas Finn,phineas-finn,18000,1869,Palliser,target,,,Phineas Finn The Irish Member
+Anthony Trollope,anthony-trollope,He Knew He Was Right,he-knew-he-was-right,5140,1869,,target,,,He Knew He Was Right
+Anthony Trollope,anthony-trollope,The Way We Live Now,the-way-we-live-now,5231,1875,,target,,,The Way We Live Now
+P. G. Wodehouse,p-g-wodehouse,The Pothunters,the-pothunters,6984,1902,,target,,,The Pothunters
+P. G. Wodehouse,p-g-wodehouse,The Gold Bat,the-gold-bat,6879,1904,,target,,,The Gold Bat
+P. G. Wodehouse,p-g-wodehouse,Love Among the Chickens,love-among-the-chickens,3829,1906,Ukridge,target,,,Love Among the Chickens
+P. G. Wodehouse,p-g-wodehouse,Mike,mike,7423,1909,Psmith,target,,,Mike
+P. G. Wodehouse,p-g-wodehouse,Psmith in the City,psmith-in-the-city,6753,1910,Psmith,target,,,Psmith in the City
+P. G. Wodehouse,p-g-wodehouse,"Psmith, Journalist",psmith-journalist,2607,1915,Psmith,target,,,"Psmith, Journalist"
+P. G. Wodehouse,p-g-wodehouse,Something New,something-new,2042,1915,Blandings,target,,,Something New
+P. G. Wodehouse,p-g-wodehouse,Uneasy Money,uneasy-money,6684,1916,,target,,,Uneasy Money
+P. G. Wodehouse,p-g-wodehouse,Piccadilly Jim,piccadilly-jim,2005,1917,,target,,,Piccadilly Jim
+P. G. Wodehouse,p-g-wodehouse,My Man Jeeves,my-man-jeeves,8164,1919,Jeeves,target,,,My man Jeeves
+P. G. Wodehouse,p-g-wodehouse,A Damsel in Distress,a-damsel-in-distress,2233,1919,,target,,,A Damsel in Distress
+P. G. Wodehouse,p-g-wodehouse,Jill the Reckless,jill-the-reckless,20533,1920,,target,,,Jill the Reckless
+P. G. Wodehouse,p-g-wodehouse,Indiscretions of Archie,indiscretions-of-archie,3756,1921,,target,,,Indiscretions of Archie
+P. G. Wodehouse,p-g-wodehouse,Leave it to Psmith,leave-it-to-psmith,60067,1923,Psmith,target,,,Leave it to Psmith
+H. P. Lovecraft,h-p-lovecraft,The Call of Cthulhu,the-call-of-cthulhu,68283,1928,Cthulhu Mythos,target,,,The call of Cthulhu
+H. P. Lovecraft,h-p-lovecraft,At the Mountains of Madness,at-the-mountains-of-madness,70652,1936,Cthulhu Mythos,target,,,At the mountains of madness
+H. P. Lovecraft,h-p-lovecraft,The Shadow over Innsmouth,the-shadow-over-innsmouth,73181,1936,Cthulhu Mythos,target,,,The shadow over Innsmouth
+H. P. Lovecraft,h-p-lovecraft,The Dunwich Horror,the-dunwich-horror,50133,1929,Cthulhu Mythos,target,,,The Dunwich horror
+H. P. Lovecraft,h-p-lovecraft,The Colour Out of Space,the-colour-out-of-space,68236,1927,,target,,,The colour out of space
+H. P. Lovecraft,h-p-lovecraft,The Shunned House,the-shunned-house,31469,1928,,target,,,The Shunned House
+H. P. Lovecraft,h-p-lovecraft,The Case of Charles Dexter Ward,the-case-of-charles-dexter-ward,73547,1941,,target,,,The case of Charles Dexter Ward
+H. P. Lovecraft,h-p-lovecraft,The Horror at Red Hook,the-horror-at-red-hook,72966,1927,,target,,,The horror at Red Hook
+H. P. Lovecraft,h-p-lovecraft,Pickman's Model,pickman-s-model,79401,1927,Cthulhu Mythos,target,,,Pickman's model
+H. P. Lovecraft,h-p-lovecraft,The Silver Key,the-silver-key,70478,1929,Dream Cycle,target,,,The silver key
+H. P. Lovecraft,h-p-lovecraft,The Haunter of the Dark,the-haunter-of-the-dark,73233,1936,Cthulhu Mythos,target,,,The haunter of the dark
+H. P. Lovecraft,h-p-lovecraft,The Thing on the Doorstep,the-thing-on-the-doorstep,73230,1937,Cthulhu Mythos,target,,,The thing on the door-step
+H. P. Lovecraft,h-p-lovecraft,The Lurking Fear,the-lurking-fear,70486,1923,,target,,,The lurking fear
+Zane Grey,zane-grey,Betty Zane,betty-zane,1261,1903,Ohio River,target,,,Betty Zane
+Zane Grey,zane-grey,The Spirit of the Border,the-spirit-of-the-border,1239,1906,Ohio River,target,,,The Spirit of the Border: A Romance of the Early Settlers in the Ohio Valley
+Zane Grey,zane-grey,The Last Trail,the-last-trail,9932,1909,Ohio River,target,,,The Last Trail
+Zane Grey,zane-grey,The Last of the Plainsmen,the-last-of-the-plainsmen,2057,1908,,target,,,The Last of the Plainsmen
+Zane Grey,zane-grey,The Heritage of the Desert,the-heritage-of-the-desert,1262,1910,,target,,,The Heritage of the Desert: A Novel
+Zane Grey,zane-grey,Riders of the Purple Sage,riders-of-the-purple-sage,1300,1912,Purple Sage,target,,,Riders of the Purple Sage
+Zane Grey,zane-grey,The Rainbow Trail,the-rainbow-trail,5067,1915,Purple Sage,target,,,The Rainbow Trail
+Zane Grey,zane-grey,Desert Gold,desert-gold,502,1913,,target,,,Desert Gold
+Zane Grey,zane-grey,The Light of the Western Stars,the-light-of-the-western-stars,1095,1914,,target,,,The Light of the Western Stars
+Zane Grey,zane-grey,The Lone Star Ranger,the-lone-star-ranger,1027,1915,,target,,,The Lone Star Ranger: A Romance of the Border
+Zane Grey,zane-grey,Wildfire,wildfire,2066,1917,,target,,,Wildfire
+Zane Grey,zane-grey,The U. P. Trail,the-u-p-trail,4684,1918,,target,,,The U. P. Trail
+Oscar Wilde,oscar-wilde,The Happy Prince and Other Tales,the-happy-prince-and-other-tales,902,1888,,target,,,"The Happy Prince, and Other Tales"
+Oscar Wilde,oscar-wilde,The Picture of Dorian Gray,the-picture-of-dorian-gray,174,1890,,target,,,The Picture of Dorian Gray
+Oscar Wilde,oscar-wilde,Lord Arthur Savile's Crime,lord-arthur-savile-s-crime,773,1891,,target,,,"Lord Arthur Savile's Crime; The Portrait of Mr. W.H., and Other Stories"
+Oscar Wilde,oscar-wilde,A House of Pomegranates,a-house-of-pomegranates,873,1891,,target,,,A House of Pomegranates
+Oscar Wilde,oscar-wilde,Intentions,intentions,887,1891,,target,,,Intentions
+Oscar Wilde,oscar-wilde,Lady Windermere's Fan,lady-windermere-s-fan,790,1892,,target,,,Lady Windermere's Fan
+Oscar Wilde,oscar-wilde,A Woman of No Importance,a-woman-of-no-importance,854,1893,,target,,,A Woman of No Importance
+Oscar Wilde,oscar-wilde,An Ideal Husband,an-ideal-husband,885,1895,,target,,,An ideal husband
+Oscar Wilde,oscar-wilde,The Importance of Being Earnest,the-importance-of-being-earnest,844,1895,,target,,,The Importance of Being Earnest: A Trivial Comedy for Serious People
+Oscar Wilde,oscar-wilde,De Profundis,de-profundis,921,1905,,target,,,De Profundis
+Walter Scott,walter-scott,Ivanhoe: A Romance,ivanhoe,82,,,background,fiction,1771,Ivanhoe: A Romance
+Walter Scott,walter-scott,The Bride of Lammermoor,bride-of-lammermoor,471,,,background,fiction,1771,The Bride of Lammermoor
+William Makepeace Thackeray,william-makepeace-thackeray,Vanity Fair,vanity-fair,599,,,background,fiction,1811,Vanity Fair
+William Makepeace Thackeray,william-makepeace-thackeray,The Rose and the Ring,rose-and-the-ring,897,,,background,fiction,1811,The Rose and the Ring
+Charlotte Brontë,charlotte-bronte,The Professor,professor,1028,,,background,fiction,1816,The Professor
+Charlotte Brontë,charlotte-bronte,Jane Eyre: An Autobiography,jane-eyre,1260,,,background,fiction,1816,Jane Eyre: An Autobiography
+Emily Brontë,emily-bronte,Wuthering Heights,wuthering-heights,768,,,background,fiction,1818,Wuthering Heights
+Anne Brontë,anne-bronte,Agnes Grey,agnes-grey,767,,,background,fiction,1820,Agnes Grey
+Anne Brontë,anne-bronte,The Tenant of Wildfell Hall,tenant-of-wildfell-hall,969,,,background,fiction,1820,The Tenant of Wildfell Hall
+Elizabeth Cleghorn Gaskell,elizabeth-cleghorn-gaskell,Cranford,cranford,394,,,background,fiction,1810,Cranford
+Elizabeth Cleghorn Gaskell,elizabeth-cleghorn-gaskell,Mary Barton,mary-barton,2153,,,background,fiction,1810,Mary Barton
+Wilkie Collins,wilkie-collins,The Moonstone,moonstone,155,,,background,fiction,1824,The Moonstone
+Wilkie Collins,wilkie-collins,The Haunted Hotel: A Mystery of Modern Venice,haunted-hotel,170,,,background,fiction,1824,The Haunted Hotel: A Mystery of Modern Venice
+James Fenimore Cooper,james-fenimore-cooper,The Last of the Mohicans; A narrative of 1757,last-of-the-mohicans,940,,,background,fiction,1789,The Last of the Mohicans; A narrative of 1757
+James Fenimore Cooper,james-fenimore-cooper,"The Pathfinder; Or, The Inland Sea",pathfinder,1880,,,background,fiction,1789,"The Pathfinder; Or, The Inland Sea"
+Washington Irving,washington-irving,The Legend of Sleepy Hollow,legend-of-sleepy-hollow,41,,,background,fiction,1783,The Legend of Sleepy Hollow
+Edgar Allan Poe,edgar-allan-poe,The Fall of the House of Usher,fall-of-the-house-of-usher,932,,,background,fiction,1809,The Fall of the House of Usher
+Harriet Beecher Stowe,harriet-beecher-stowe,Uncle Tom's Cabin,uncle-tom-s-cabin,203,,,background,fiction,1811,Uncle Tom's Cabin
+Louisa May Alcott,louisa-may-alcott,Flower Fables,flower-fables,163,,,background,fiction,1832,Flower Fables
+Louisa May Alcott,louisa-may-alcott,Little Women,little-women,514,,,background,fiction,1832,Little Women
+Bram Stoker,bram-stoker,Dracula,dracula,345,,,background,fiction,1847,Dracula
+Bram Stoker,bram-stoker,The Lair of the White Worm,lair-of-the-white-worm,1188,,,background,fiction,1847,The Lair of the White Worm
+H. Rider Haggard,h-rider-haggard,Allan Quatermain,allan-quatermain,711,,,background,fiction,1856,Allan Quatermain
+H. Rider Haggard,h-rider-haggard,Nada the Lily,nada-the-lily,1207,,,background,fiction,1856,Nada the Lily
+Anthony Hope,anthony-hope,The prisoner of Zenda,prisoner-of-zenda,95,,,background,fiction,1863,The prisoner of Zenda
+Charles Kingsley,charles-kingsley,The Water-Babies,water-babies,1018,,,background,fiction,1819,The Water-Babies
+George Meredith,george-meredith,The Egoist: A Comedy in Narrative,egoist,1684,,,background,fiction,1828,The Egoist: A Comedy in Narrative
+George Meredith,george-meredith,Farina,farina,4492,,,background,fiction,1828,Farina
+George MacDonald,george-macdonald,At the Back of the North Wind,at-the-back-of-the-north-wind,225,,,background,fiction,1824,At the Back of the North Wind
+George MacDonald,george-macdonald,Phantastes: A Faerie Romance for Men and Women,phantastes,325,,,background,fiction,1824,Phantastes: A Faerie Romance for Men and Women
+George Gissing,george-gissing,The Private Papers of Henry Ryecroft,private-papers-of-henry-ryecroft,1463,,,background,fiction,1857,The Private Papers of Henry Ryecroft
+George Gissing,george-gissing,New Grub Street,new-grub-street,1709,,,background,fiction,1857,New Grub Street
+Arnold Bennett,arnold-bennett,The Grand Babylon Hôtel,grand-babylon-hotel,2813,,,background,fiction,1867,The Grand Babylon Hôtel
+Arnold Bennett,arnold-bennett,The Grim Smile of the Five Towns,grim-smile-of-the-five-towns,4734,,,background,fiction,1867,The Grim Smile of the Five Towns
+John Galsworthy,john-galsworthy,The Dark Flower,dark-flower,2192,,,background,fiction,1867,The Dark Flower
+John Galsworthy,john-galsworthy,The Freelands,freelands,2309,,,background,fiction,1867,The Freelands
+E. M. Forster,e-m-forster,The Longest Journey,longest-journey,2604,,,background,fiction,1879,The Longest Journey
+E. M. Forster,e-m-forster,A Room with a View,room-with-a-view,2641,,,background,fiction,1879,A Room with a View
+Ford Madox Ford,ford-madox-ford,The Good Soldier,good-soldier,2775,,,background,fiction,1873,The Good Soldier
+Sinclair Lewis,sinclair-lewis,Main Street,main-street,543,,,background,fiction,1885,Main Street
+Sinclair Lewis,sinclair-lewis,Babbitt,babbitt,1156,,,background,fiction,1885,Babbitt
+Theodore Dreiser,theodore-dreiser,Sister Carrie: A Novel,sister-carrie,233,,,background,fiction,1871,Sister Carrie: A Novel
+Willa Cather,willa-cather,O Pioneers!,o-pioneers,24,,,background,fiction,1873,O Pioneers!
+Willa Cather,willa-cather,The Song of the Lark,song-of-the-lark,44,,,background,fiction,1873,The Song of the Lark
+William Dean Howells,william-dean-howells,The Rise of Silas Lapham,rise-of-silas-lapham,154,,,background,fiction,1837,The Rise of Silas Lapham
+William Dean Howells,william-dean-howells,A Psychological Counter-Current in Recent Fiction,psychological-counter-current-in-recent-fiction,726,,,background,fiction,1837,A Psychological Counter-Current in Recent Fiction
+Bret Harte,bret-harte,Selected Stories of Bret Harte,selected-stories-of-bret-harte,1312,,,background,fiction,1836,Selected Stories of Bret Harte
+O. Henry,o-henry,The Voice of the City: Further Stories of the Four Million,voice-of-the-city,1444,,,background,fiction,1862,The Voice of the City: Further Stories of the Four Million
+Ambrose Bierce,ambrose-bierce,An Occurrence at Owl Creek Bridge,occurrence-at-owl-creek-bridge,375,,,background,fiction,1842,An Occurrence at Owl Creek Bridge
+Frank Norris,frank-norris,McTeague: A Story of San Francisco,mcteague,165,,,background,fiction,1870,McTeague: A Story of San Francisco
+Stephen Crane,stephen-crane,The Red Badge of Courage: An Episode of the American Civil War,red-badge-of-courage,73,,,background,fiction,1871,The Red Badge of Courage: An Episode of the American Civil War
+Stephen Crane,stephen-crane,Maggie: A Girl of the Streets,maggie,447,,,background,fiction,1871,Maggie: A Girl of the Streets
+Sarah Orne Jewett,sarah-orne-jewett,The Country of the Pointed Firs,country-of-the-pointed-firs,367,,,background,fiction,1849,The Country of the Pointed Firs
+Kate Chopin,kate-chopin,"The Awakening, and Selected Short Stories",awakening-and-selected-short-stories,160,,,background,fiction,1850,"The Awakening, and Selected Short Stories"
+Charles Brockden Brown,charles-brockden-brown,"Wieland; Or, The Transformation: An American Tale",wieland,792,,,background,fiction,1771,"Wieland; Or, The Transformation: An American Tale"
+Mary Wollstonecraft Shelley,mary-wollstonecraft-shelley,"Frankenstein; or, The modern Prometheus",frankenstein,84,,,background,fiction,1797,"Frankenstein; or, The modern Prometheus"
+Maria Edgeworth,maria-edgeworth,Castle Rackrent,castle-rackrent,1424,,,background,fiction,1768,Castle Rackrent
+Maria Edgeworth,maria-edgeworth,The Absentee,absentee,1473,,,background,fiction,1768,The Absentee
+Fanny Burney,fanny-burney,"Evelina, Or, the History of a Young Lady's Entrance into the World",evelina,6053,,,background,fiction,1752,"Evelina, Or, the History of a Young Lady's Entrance into the World"
+Ann Ward Radcliffe,ann-ward-radcliffe,The Mysteries of Udolpho,mysteries-of-udolpho,3268,,,background,fiction,1764,The Mysteries of Udolpho
+Benjamin Disraeli,benjamin-disraeli,"Sybil, Or, The Two Nations",sybil,3760,,,background,fiction,1804,"Sybil, Or, The Two Nations"
+Edward Bulwer Lytton,edward-bulwer-lytton,"Rienzi, the Last of the Roman Tribunes",rienzi-the-last-of-the-roman-tribunes,1396,,,background,fiction,1803,"Rienzi, the Last of the Roman Tribunes"
+Edward Bulwer Lytton,edward-bulwer-lytton,The Last Days of Pompeii,last-days-of-pompeii,1565,,,background,fiction,1803,The Last Days of Pompeii
+Charles Reade,charles-reade,The Cloister and the Hearth,cloister-and-the-hearth,1366,,,background,fiction,1814,The Cloister and the Hearth
+Henry Wood,henry-wood,East Lynne,east-lynne,3322,,,background,fiction,1814,East Lynne
+M. E. Braddon,m-e-braddon,Lady Audley's Secret,lady-audley-s-secret,8954,,,background,fiction,1835,Lady Audley's Secret
+M. E. Braddon,m-e-braddon,The Golden Calf,golden-calf,9052,,,background,fiction,1835,The Golden Calf
+Ouida,ouida,Findelkind,findelkind,1367,,,background,fiction,1839,Findelkind
+Marie Corelli,marie-corelli,Thelma,thelma,3823,,,background,fiction,1855,Thelma
+Jerome K. Jerome,jerome-k-jerome,Three men in a boat (to say nothing of the dog),three-men-in-a-boat-to-say-nothing-of-the-dog,308,,,background,fiction,1859,Three men in a boat (to say nothing of the dog)
+Jerome K. Jerome,jerome-k-jerome,Passing of the Third Floor Back,passing-of-the-third-floor-back,865,,,background,fiction,1859,Passing of the Third Floor Back
+G. K. Chesterton,g-k-chesterton,The innocence of Father Brown,innocence-of-father-brown,204,,,background,fiction,1874,The innocence of Father Brown
+G. K. Chesterton,g-k-chesterton,The wisdom of Father Brown,wisdom-of-father-brown,223,,,background,fiction,1874,The wisdom of Father Brown
+Saki,saki,Beasts and Super-Beasts,beasts-and-super-beasts,269,,,background,fiction,1870,Beasts and Super-Beasts
+E. Nesbit,e-nesbit,The Story of the Treasure Seekers,story-of-the-treasure-seekers,770,,,background,fiction,1858,The Story of the Treasure Seekers
+E. Nesbit,e-nesbit,Five Children and It,five-children-and-it,778,,,background,fiction,1858,Five Children and It
+Kenneth Grahame,kenneth-grahame,Dream Days,dream-days,270,,,background,fiction,1859,Dream Days
+J. M. Barrie,j-m-barrie,Peter Pan,peter-pan,16,,,background,fiction,1860,Peter Pan
+J. M. Barrie,j-m-barrie,Peter Pan in Kensington Gardens,peter-pan-in-kensington-gardens,1332,,,background,fiction,1860,Peter Pan in Kensington Gardens
+Lewis Carroll,lewis-carroll,Alice's Adventures in Wonderland,alice-s-adventures-in-wonderland,11,,,background,fiction,1832,Alice's Adventures in Wonderland
+Booth Tarkington,booth-tarkington,The Flirt,flirt,297,,,background,fiction,1869,The Flirt
+Booth Tarkington,booth-tarkington,Penrod,penrod,402,,,background,fiction,1869,Penrod
+Gene Stratton-Porter,gene-stratton-porter,Freckles,freckles,111,,,background,fiction,1863,Freckles
+L. M. Montgomery,l-m-montgomery,Anne of Green Gables,anne-of-green-gables,45,,,background,fiction,1874,Anne of Green Gables
+L. M. Montgomery,l-m-montgomery,Anne of Avonlea,anne-of-avonlea,47,,,background,fiction,1874,Anne of Avonlea
+Frances Hodgson Burnett,frances-hodgson-burnett,The Secret Garden,secret-garden,113,,,background,fiction,1849,The Secret Garden
+Frances Hodgson Burnett,frances-hodgson-burnett,"Sara Crewe; Or, What Happened at Miss Minchin's Boarding School",sara-crewe,137,,,background,fiction,1849,"Sara Crewe; Or, What Happened at Miss Minchin's Boarding School"
+Rafael Sabatini,rafael-sabatini,Mistress Wilding,mistress-wilding,1457,,,background,fiction,1875,Mistress Wilding
+Rafael Sabatini,rafael-sabatini,Scaramouche: A Romance of the French Revolution,scaramouche,1947,,,background,fiction,1875,Scaramouche: A Romance of the French Revolution
+John Buchan,john-buchan,The Thirty-Nine Steps,thirty-nine-steps,558,,,background,fiction,1875,The Thirty-Nine Steps
+John Buchan,john-buchan,Greenmantle,greenmantle,559,,,background,fiction,1875,Greenmantle
+E. W. Hornung,e-w-hornung,The Amateur Cracksman,amateur-cracksman,706,,,background,fiction,1866,The Amateur Cracksman
+Virginia Woolf,virginia-woolf,The Voyage Out,voyage-out,144,,,background,fiction,1882,The Voyage Out
+Virginia Woolf,virginia-woolf,Night and Day,night-and-day,1245,,,background,fiction,1882,Night and Day
+James Joyce,james-joyce,Dubliners,dubliners,2814,,,background,fiction,1882,Dubliners
+D. H. Lawrence,d-h-lawrence,Sons and Lovers,sons-and-lovers,217,,,background,fiction,1885,Sons and Lovers
+D. H. Lawrence,d-h-lawrence,Women in Love,women-in-love,4240,,,background,fiction,1885,Women in Love
+Upton Sinclair,upton-sinclair,The Jungle,jungle,140,,,background,fiction,1878,The Jungle
+Sherwood Anderson,sherwood-anderson,"Winesburg, Ohio: A Group of Tales of Ohio Small Town Life",winesburg-ohio,416,,,background,fiction,1876,"Winesburg, Ohio: A Group of Tales of Ohio Small Town Life"
+F. Scott Fitzgerald,f-scott-fitzgerald,This Side of Paradise,this-side-of-paradise,805,,,background,fiction,1896,This Side of Paradise
+F. Scott Fitzgerald,f-scott-fitzgerald,Flappers and Philosophers,flappers-and-philosophers,4368,,,background,fiction,1896,Flappers and Philosophers
+Edgar Wallace,edgar-wallace,The Clue of the Twisted Candle,clue-of-the-twisted-candle,2688,,,background,fiction,1875,The Clue of the Twisted Candle
+Edgar Wallace,edgar-wallace,The Daffodil Mystery,daffodil-mystery,20912,,,background,fiction,1875,The Daffodil Mystery
+Emmuska Orczy,emmuska-orczy,The Scarlet Pimpernel,scarlet-pimpernel,60,,,background,fiction,1865,The Scarlet Pimpernel
+Emmuska Orczy,emmuska-orczy,El Dorado: An Adventure of the Scarlet Pimpernel,el-dorado,1752,,,background,fiction,1865,El Dorado: An Adventure of the Scarlet Pimpernel
+Algernon Blackwood,algernon-blackwood,The Garden of Survival,garden-of-survival,4046,,,background,fiction,1869,The Garden of Survival
+Arthur Machen,arthur-machen,The Great God Pan,great-god-pan,389,,,background,fiction,1863,The Great God Pan
+William Hope Hodgson,william-hope-hodgson,The House on the Borderland,house-on-the-borderland,10002,,,background,fiction,1877,The House on the Borderland
+M. R. James,m-r-james,The Five Jars,five-jars,24089,,,background,fiction,1862,The Five Jars
+Robert W. Chambers,robert-w-chambers,The Hidden Children,hidden-children,4984,,,background,fiction,1865,The Hidden Children
+Mary Roberts Rinehart,mary-roberts-rinehart,Where There's a Will,where-there-s-a-will,330,,,background,fiction,1876,Where There's a Will
+Mary Roberts Rinehart,mary-roberts-rinehart,Bab: A Sub-Deb,bab,366,,,background,fiction,1876,Bab: A Sub-Deb
+Anna Katharine Green,anna-katharine-green,A Strange Disappearance,strange-disappearance,1167,,,background,fiction,1846,A Strange Disappearance
+Thomas Hughes,thomas-hughes,Tom Brown's School Days,tom-brown-s-school-days,1480,,,background,fiction,1822,Tom Brown's School Days
+R. M. Ballantyne,r-m-ballantyne,The Coral Island: A Tale of the Pacific Ocean,coral-island,646,,,background,fiction,1825,The Coral Island: A Tale of the Pacific Ocean
+G. A. Henty,g-a-henty,With Lee in Virginia: A Story of the American Civil War,with-lee-in-virginia,2805,,,background,fiction,1832,With Lee in Virginia: A Story of the American Civil War
+Frederick Marryat,frederick-marryat,Masterman Ready,masterman-ready,1412,,,background,fiction,1792,Masterman Ready
+Frederick Marryat,frederick-marryat,The Children of the New Forest,children-of-the-new-forest,6471,,,background,fiction,1792,The Children of the New Forest
+Joseph Sheridan Le Fanu,joseph-sheridan-le-fanu,The Room in the Dragon Volant,room-in-the-dragon-volant,9502,,,background,fiction,1814,The Room in the Dragon Volant
+Joseph Sheridan Le Fanu,joseph-sheridan-le-fanu,Wylder's Hand,wylder-s-hand,9983,,,background,fiction,1814,Wylder's Hand
+George Du Maurier,george-du-maurier,Peter Ibbetson,peter-ibbetson,9817,,,background,fiction,1834,Peter Ibbetson
+Samuel Butler,samuel-butler,"Erewhon; Or, Over the Range",erewhon,1906,,,background,fiction,1835,"Erewhon; Or, Over the Range"
+W. H. Hudson,w-h-hudson,Green Mansions: A Romance of the Tropical Forest,green-mansions,942,,,background,fiction,1841,Green Mansions: A Romance of the Tropical Forest
+Olive Schreiner,olive-schreiner,Trooper Peter Halket of Mashonaland,trooper-peter-halket-of-mashonaland,1431,,,background,fiction,1855,Trooper Peter Halket of Mashonaland
+Mrs. Oliphant,mrs-oliphant,Old Lady Mary: A Story of the Seen and the Unseen,old-lady-mary,10049,,,background,fiction,1828,Old Lady Mary: A Story of the Seen and the Unseen
+Charlotte M. Yonge,charlotte-m-yonge,The Heir of Redclyffe,heir-of-redclyffe,2505,,,background,fiction,1823,The Heir of Redclyffe
+Mary Eleanor Wilkins Freeman,mary-eleanor-wilkins-freeman,The Yates Pride: A Romance,yates-pride,978,,,background,fiction,1852,The Yates Pride: A Romance
+Owen Wister,owen-wister,Philosophy 4: A Story of Harvard University,philosophy-4,862,,,background,fiction,1860,Philosophy 4: A Story of Harvard University
+Hamlin Garland,hamlin-garland,Main-Travelled Roads,main-travelled-roads,2809,,,background,fiction,1860,Main-Travelled Roads
+Ellen Anderson Gholson Glasgow,ellen-anderson-gholson-glasgow,The Deliverance: A Romance of the Virginia Tobacco Fields,deliverance,2384,,,background,fiction,1873,The Deliverance: A Romance of the Virginia Tobacco Fields
+George Washington Cable,george-washington-cable,Strong Hearts,strong-hearts,9838,,,background,fiction,1844,Strong Hearts
+Charles W. Chesnutt,charles-w-chesnutt,The House Behind the Cedars,house-behind-the-cedars,472,,,background,fiction,1858,The House Behind the Cedars
+Paul Laurence Dunbar,paul-laurence-dunbar,The Strength of Gideon and Other Stories,strength-of-gideon-and-other-stories,15886,,,background,fiction,1872,The Strength of Gideon and Other Stories
+Edward Bellamy,edward-bellamy,"Looking Backward, 2000 to 1887",looking-backward-2000-to-1887,624,,,background,fiction,1850,"Looking Backward, 2000 to 1887"
+George Moore,george-moore,The Untilled Field,untilled-field,4034,,,background,fiction,1852,The Untilled Field
+Israel Zangwill,israel-zangwill,Children of the Ghetto: A Study of a Peculiar People,children-of-the-ghetto,12680,,,background,fiction,1864,Children of the Ghetto: A Study of a Peculiar People
+Grant Allen,grant-allen,The British Barbarians,british-barbarians,4340,,,background,fiction,1848,The British Barbarians
+Ernest Bramah,ernest-bramah,The Wallet of Kai Lung,wallet-of-kai-lung,1076,,,background,fiction,1868,The Wallet of Kai Lung
+William Morris,william-morris,The Well at the World's End: A Tale,well-at-the-world-s-end,169,,,background,fiction,1834,The Well at the World's End: A Tale
+Charlotte Perkins Gilman,charlotte-perkins-gilman,Herland,herland,32,,,background,fiction,1860,Herland
+Mary Austin,mary-austin,The Trail Book,trail-book,9913,,,background,fiction,1868,The Trail Book
+Jean Webster,jean-webster,Daddy-Long-Legs,daddy-long-legs,157,,,background,fiction,1876,Daddy-Long-Legs
+Kate Douglas Smith Wiggin,kate-douglas-smith-wiggin,Rebecca of Sunnybrook Farm,rebecca-of-sunnybrook-farm,498,,,background,fiction,1856,Rebecca of Sunnybrook Farm
+Sax Rohmer,sax-rohmer,The Insidious Dr. Fu Manchu,insidious-dr-fu-manchu,173,,,background,fiction,1883,The Insidious Dr. Fu Manchu
+R. Austin Freeman,r-austin-freeman,The Vanishing Man: A Detective Romance,vanishing-man,10476,,,background,fiction,1862,The Vanishing Man: A Detective Romance
+Jacques Futrelle,jacques-futrelle,Elusive Isabel,elusive-isabel,10943,,,background,fiction,1875,Elusive Isabel
+A. E. W. Mason,a-e-w-mason,At the Villa Rose,at-the-villa-rose,4745,,,background,fiction,1865,At the Villa Rose
+Stanley John Weyman,stanley-john-weyman,Under the red robe,under-the-red-robe,1896,,,background,fiction,1855,Under the red robe
+Arthur Quiller-Couch,arthur-quiller-couch,The Splendid Spur,splendid-spur,6437,,,background,fiction,1863,The Splendid Spur
+Eden Phillpotts,eden-phillpotts,The Grey Room,grey-room,1577,,,background,fiction,1862,The Grey Room
+Charles Lamb,charles-lamb,A Dissertation upon Roast Pig,dissertation-upon-roast-pig,43566,,,background,essays,1775,A Dissertation upon Roast Pig
+William Hazlitt,william-hazlitt,Table Talk: Essays on Men and Manners,table-talk,3020,,,background,essays,1778,Table Talk: Essays on Men and Manners
+Ralph Waldo Emerson,ralph-waldo-emerson,Essays — First Series,essays-first-series,2944,,,background,essays,1803,Essays — First Series
+Henry David Thoreau,henry-david-thoreau,On the Duty of Civil Disobedience,on-the-duty-of-civil-disobedience,71,,,background,essays,1817,On the Duty of Civil Disobedience
+John Ruskin,john-ruskin,Sesame and Lilies,sesame-and-lilies,1293,,,background,essays,1819,Sesame and Lilies
+Thomas Carlyle,thomas-carlyle,"On Heroes, Hero-Worship, and the Heroic in History",on-heroes-hero-worship-and-the-heroic-in-history,1091,,,background,essays,1795,"On Heroes, Hero-Worship, and the Heroic in History"
+Thomas De Quincey,thomas-de-quincey,Narrative and Miscellaneous Papers,narrative-and-miscellaneous-papers,6148,,,background,essays,1785,Narrative and Miscellaneous Papers
+Leigh Hunt,leigh-hunt,A Jar of Honey from Mount Hybla,jar-of-honey-from-mount-hybla,42644,,,background,essays,1784,A Jar of Honey from Mount Hybla
+Matthew Arnold,matthew-arnold,Culture and Anarchy,culture-and-anarchy,4212,,,background,essays,1822,Culture and Anarchy
+Walter Pater,walter-pater,Greek Studies: a Series of Essays,greek-studies,4035,,,background,essays,1839,Greek Studies: a Series of Essays
+Max Beerbohm,max-beerbohm,And Even Now,and-even-now,1956,,,background,essays,1872,And Even Now
+Hilaire Belloc,hilaire-belloc,First and Last,first-and-last,7352,,,background,essays,1870,First and Last
+Oliver Wendell Holmes,oliver-wendell-holmes,The Autocrat of the Breakfast-Table,autocrat-of-the-breakfast-table,751,,,background,essays,1809,The Autocrat of the Breakfast-Table
+John Burroughs,john-burroughs,"Birds and Bees, Sharp Eyes, and Other Papers",birds-and-bees-sharp-eyes-and-other-papers,3163,,,background,essays,1837,"Birds and Bees, Sharp Eyes, and Other Papers"
+Agnes Repplier,agnes-repplier,Americans and Others,americans-and-others,16722,,,background,essays,1855,Americans and Others
+M. A. Curtois,m-a-curtois,Jenny: A Village Idyl,jenny,66367,,,background,fiction-random,1855,Jenny: A Village Idyl
+Henry Longan Stuart,henry-longan-stuart,Fenella,fenella,75372,,,background,fiction-random,1875,Fenella
+Ernest Crosby,ernest-crosby,"Captain Jinks, Hero",captain-jinks-hero,19353,,,background,fiction-random,1856,"Captain Jinks, Hero"
+May Edginton,may-edginton,Married life;,married-life,15738,,,background,fiction-random,1883,Married life;
+David De Forest Burrell,david-de-forest-burrell,The hermit's Christmas,hermit-s-christmas,70521,,,background,fiction-random,1876,The hermit's Christmas
+Olive Harper,olive-harper,The sociable ghost,sociable-ghost,76737,,,background,fiction-random,1842,The sociable ghost
+Duncan Campbell Scott,duncan-campbell-scott,In the Village of Viger,in-the-village-of-viger,48998,,,background,fiction-random,1862,In the Village of Viger
+Charles Nordhoff,charles-nordhoff,The pearl lagoon,pearl-lagoon,68550,,,background,fiction-random,1830,The pearl lagoon
+Morrison Heady,morrison-heady,Burl,burl,27363,,,background,fiction-random,1829,Burl
+Ameen Fares Rihani,ameen-fares-rihani,The Book of Khalid,book-of-khalid,29257,,,background,fiction-random,1876,The Book of Khalid
+L. P. Wyman,l-p-wyman,The Hunniwell boys and the platinum mystery,hunniwell-boys-and-the-platinum-mystery,76521,,,background,fiction-random,1873,The Hunniwell boys and the platinum mystery
+Christine Chaundler,christine-chaundler,Just Gerry,just-gerry,33270,,,background,fiction-random,1887,Just Gerry
+Horace Porter,horace-porter,Our Young Aeroplane Scouts in France and Belgium,our-young-aeroplane-scouts-in-france-and-belgium,60813,,,background,fiction-random,1863,Our Young Aeroplane Scouts in France and Belgium
+John Lespérance,john-lesperance,The Bastonnais,bastonnais,18967,,,background,fiction-random,1838,The Bastonnais
+Nathan Gallizier,nathan-gallizier,The Sorceress of Rome,sorceress-of-rome,43938,,,background,fiction-random,1866,The Sorceress of Rome
+Grant Balfour,grant-balfour,The Mother of St. Nicholas: A Story of Duty and Peril,mother-of-st-nicholas,33607,,,background,fiction-random,1853,The Mother of St. Nicholas: A Story of Duty and Peril
+Hildegarde Hawthorne,hildegarde-hawthorne,Girls in Bookland,girls-in-bookland,62976,,,background,fiction-random,1871,Girls in Bookland
+Richard Adams Locke,richard-adams-locke,The moon hoax,moon-hoax,62779,,,background,fiction-random,1800,The moon hoax
+Frances Margaret Fox,frances-margaret-fox,The country Christmas,country-christmas,69068,,,background,fiction-random,1870,The country Christmas
+Barbara Yechton,barbara-yechton,We ten,we-ten,20052,,,background,fiction-random,1864,We ten
+Percival Pollard,percival-pollard,The Imitator: A Novel,imitator,39724,,,background,fiction-random,1869,The Imitator: A Novel
+Katharine Atherton Grimes,katharine-atherton-grimes,Bolo the cave boy,bolo-the-cave-boy,69405,,,background,fiction-random,1877,Bolo the cave boy
+Hall Caine,hall-caine,"The Blind Mother, and The Last Confession",blind-mother-and-the-last-confession,35140,,,background,fiction-random,1853,"The Blind Mother, and The Last Confession"
+Inez Haynes Gillmore,inez-haynes-gillmore,Maida's Little Shop,maida-s-little-shop,17530,,,background,fiction-random,1873,Maida's Little Shop
+Joel Chandler Harris,joel-chandler-harris,The Bishop and the Boogerman,bishop-and-the-boogerman,36370,,,background,fiction-random,1848,The Bishop and the Boogerman
+Horace W. C. Newte,horace-w-c-newte,Sparrows: The Story of an Unprotected Girl,sparrows,4345,,,background,fiction-random,1870,Sparrows: The Story of an Unprotected Girl
+Raymond S. Spears,raymond-s-spears,Recluses,recluses,79384,,,background,fiction-random,1876,Recluses
+Rita Weiman,rita-weiman,Footlights,footlights,60950,,,background,fiction-random,1889,Footlights
+A. A. Milne,a-a-milne,The Red House Mystery,red-house-mystery,1872,,,background,fiction-random,1882,The Red House Mystery
+Geoffrey Dennis,geoffrey-dennis,Mary Lee,mary-lee,62295,,,background,fiction-random,1892,Mary Lee
+Everett McNeil,everett-mcneil,The Cave of Gold,cave-of-gold,20126,,,background,fiction-random,1862,The Cave of Gold
+Willard E. Hawkins,willard-e-hawkins,Look to the Stars,look-to-the-stars,65075,,,background,fiction-random,1887,Look to the Stars
+Edwin P. Norwood,edwin-p-norwood,The Adventures of Diggeldy Dan,adventures-of-diggeldy-dan,62599,,,background,fiction-random,1881,The Adventures of Diggeldy Dan
+Mona Caird,mona-caird,The Daughters of Danaus,daughters-of-danaus,21858,,,background,fiction-random,1854,The Daughters of Danaus
+Martha Young,martha-young,Somebody's Little Girl,somebody-s-little-girl,702,,,background,fiction-random,1868,Somebody's Little Girl
+George W. Peck,george-w-peck,How Private George W. Peck Put Down the Rebellion,how-private-george-w-peck-put-down-the-rebellion,25492,,,background,fiction-random,1840,How Private George W. Peck Put Down the Rebellion
+Juliana Horatia Ewing,juliana-horatia-ewing,Six to Sixteen: A Story for Girls,six-to-sixteen,19360,,,background,fiction-random,1841,Six to Sixteen: A Story for Girls
+Constance Lindsay Skinner,constance-lindsay-skinner,"""Good-Morning, Rosamond!""",good-morning-rosamond,57254,,,background,fiction-random,1882,"""Good-Morning, Rosamond!"""
+Grace Greenwood,grace-greenwood,History of my pets,history-of-my-pets,71523,,,background,fiction-random,1823,History of my pets
+H. Alfarata Chapman Thompson,h-alfarata-chapman-thompson,"Idealia, a Utopian Dream; or, Resthaven",idealia-a-utopian-dream,67641,,,background,fiction-random,1871,"Idealia, a Utopian Dream; or, Resthaven"
+John Collins,john-collins,1970: A Vision of the Coming Age,1970,63980,,,background,fiction-random,1814,1970: A Vision of the Coming Age
+Curtis Dwight Wilbur,curtis-dwight-wilbur,"The Bear Family at Home, and How the Circus Came to Visit Them",bear-family-at-home-and-how-the-circus-came-to-visit-them,60209,,,background,fiction-random,1867,"The Bear Family at Home, and How the Circus Came to Visit Them"
+Lemuel Ely Quigg,lemuel-ely-quigg,Tin-types taken in the streets of New York,tin-types-taken-in-the-streets-of-new-york,22731,,,background,fiction-random,1863,Tin-types taken in the streets of New York
+Archibald Marshall,archibald-marshall,The Squire's Daughter: Being the First Book in the Chronicles of the Clintons,squire-s-daughter,31381,,,background,fiction-random,1866,The Squire's Daughter: Being the First Book in the Chronicles of the Clintons
+Thomas Beer,thomas-beer,The Fair Rewards,fair-rewards,60885,,,background,fiction-random,1889,The Fair Rewards
+Robert Hichens,robert-hichens,"""Fin Tireur""",fin-tireur,23416,,,background,fiction-random,1864,"""Fin Tireur"""
+Faith Bickford,faith-bickford,Daddy Joe's fiddle,daddy-joe-s-fiddle,72132,,,background,fiction-random,1882,Daddy Joe's fiddle
+Frances Mary Peard,frances-mary-peard,Donna Teresa,donna-teresa,43153,,,background,fiction-random,1835,Donna Teresa
+Henry De La Pasture,henry-de-la-pasture,Peter's Mother,peter-s-mother,10452,,,background,fiction-random,1866,Peter's Mother
+E. G. Swain,e-g-swain,The Stoneground Ghost Tales,stoneground-ghost-tales,44581,,,background,fiction-random,1861,The Stoneground Ghost Tales
+Horatio Alger,horatio-alger,"Luck and Pluck; or, John Oakley's Inheritance",luck-and-pluck,54265,,,background,fiction-random,1832,"Luck and Pluck; or, John Oakley's Inheritance"
+William Heyliger,william-heyliger,"Detectives, Inc.: A Mystery Story for Boys",detectives-inc,44249,,,background,fiction-random,1884,"Detectives, Inc.: A Mystery Story for Boys"
+John Trevena,john-trevena,A Drake by George!,drake-by-george,38521,,,background,fiction-random,1870,A Drake by George!
+George Looms,george-looms,Stubble,stubble,25158,,,background,fiction-random,1886,Stubble
+Hetty Hemenway,hetty-hemenway,Four days,four-days,20070,,,background,fiction-random,1890,Four days
+May Byron,may-byron,Robin's Rambles,robin-s-rambles,38504,,,background,fiction-random,1861,Robin's Rambles
+Madeline Leslie,madeline-leslie,The rag pickers,rag-pickers,71080,,,background,fiction-random,1815,The rag pickers
+Robert E. Knowles,robert-e-knowles,The Attic Guest: A Novel,attic-guest,56675,,,background,fiction-random,1868,The Attic Guest: A Novel
+Michael Scott,michael-scott,Tom Cringle's Log,tom-cringle-s-log,7281,,,background,fiction-random,1789,Tom Cringle's Log
+Helen Leah Reed,helen-leah-reed,Brenda's Bargain: A Story for Girls,brenda-s-bargain,37335,,,background,fiction-random,1860,Brenda's Bargain: A Story for Girls
+Laurence Housman,laurence-housman,King John of Jingalo: The Story of a Monarch in Difficulties,king-john-of-jingalo,18498,,,background,fiction-random,1865,King John of Jingalo: The Story of a Monarch in Difficulties
+Emma-Lindsay Squier,emma-lindsay-squier,The wild heart,wild-heart,77766,,,background,fiction-random,1892,The wild heart
+Marian MacLean Finney,marian-maclean-finney,In Naaman's House,in-naaman-s-house,66876,,,background,fiction-random,1881,In Naaman's House
+Carl Clausen,carl-clausen,Dirt cheap,dirt-cheap,79879,,,background,fiction-random,1895,Dirt cheap
+Charles Foster,charles-foster,New Lights on Old Paths,new-lights-on-old-paths,51062,,,background,fiction-random,1822,New Lights on Old Paths
+Albert Edwards,albert-edwards,Comrade Yetta,comrade-yetta,38860,,,background,fiction-random,1879,Comrade Yetta
+Thomas Adolphus Trollope,thomas-adolphus-trollope,A Siren,siren,5179,,,background,fiction-random,1810,A Siren
+Walter Prichard Eaton,walter-prichard-eaton,Boy Scouts at Crater Lake,boy-scouts-at-crater-lake,54536,,,background,fiction-random,1878,Boy Scouts at Crater Lake
+Frances Browne Arthur,frances-browne-arthur,Two little travellers,two-little-travellers,25972,,,background,fiction-random,1854,Two little travellers
+Elizabeth Stuart Phelps,elizabeth-stuart-phelps,Comrades,comrades,34255,,,background,fiction-random,1844,Comrades
+Edwin Hodder,edwin-hodder,Life in London,life-in-london,9940,,,background,fiction-random,1837,Life in London
+David H. Keller,david-h-keller,The Rat Racket,rat-racket,26890,,,background,fiction-random,1880,The Rat Racket
+G. Christopher Davies,g-christopher-davies,The Swan and Her Crew,swan-and-her-crew,40214,,,background,fiction-random,1849,The Swan and Her Crew
+Leona Dalrymple,leona-dalrymple,Diane of the Green Van,diane-of-the-green-van,16101,,,background,fiction-random,1884,Diane of the Green Van
+Waldron Kintzing Post,waldron-kintzing-post,Harvard Stories: Sketches of the Undergraduate,harvard-stories,34857,,,background,fiction-random,1868,Harvard Stories: Sketches of the Undergraduate
+Frederick R. Burton,frederick-r-burton,The Mission of Poubalov,mission-of-poubalov,46774,,,background,fiction-random,1861,The Mission of Poubalov
+W. H. Myddleton,w-h-myddleton,Gabrielle of the Lagoon: A Romance of the South Seas,gabrielle-of-the-lagoon,40614,,,background,fiction-random,1873,Gabrielle of the Lagoon: A Romance of the South Seas
+Will Irwin,will-irwin,"The House of Mystery: An Episode in the Career of Rosalie Le Grange, Clairvoyant",house-of-mystery,12678,,,background,fiction-random,1873,"The House of Mystery: An Episode in the Career of Rosalie Le Grange, Clairvoyant"
+Stanley Waterloo,stanley-waterloo,"A Son of the Ages: The Reincarnations and Adventures of Scar, the Link",son-of-the-ages,67590,,,background,fiction-random,1846,"A Son of the Ages: The Reincarnations and Adventures of Scar, the Link"
+Dorothy M. Richardson,dorothy-m-richardson,Interim,interim,57395,,,background,fiction-random,1873,Interim
+Mary Stewart Cutting,mary-stewart-cutting,Little Stories of Married Life,little-stories-of-married-life,56748,,,background,fiction-random,1851,Little Stories of Married Life
+Douglas Durkin,douglas-durkin,The Heart of Cherry McBain: A Novel,heart-of-cherry-mcbain,52437,,,background,fiction-random,1884,The Heart of Cherry McBain: A Novel
+Marianne Farningham,marianne-farningham,Nineteen hundred? A forecast and a story,nineteen-hundred-a-forecast-and-a-story,69638,,,background,fiction-random,1834,Nineteen hundred? A forecast and a story
+Myron M. Stearns,myron-m-stearns,Visibility—Zero,visibilityzero,75566,,,background,fiction-random,1884,Visibility—Zero
+Annie S. Swan,annie-s-swan,The Guinea Stamp: A Tale of Modern Glasgow,guinea-stamp,17442,,,background,fiction-random,1859,The Guinea Stamp: A Tale of Modern Glasgow
+Evelyn R. Garratt,evelyn-r-garratt,The Radiant City,radiant-city,70976,,,background,fiction-random,1854,The Radiant City
+Jessie Redmon Fauset,jessie-redmon-fauset,There is confusion,there-is-confusion,78915,,,background,fiction-random,1882,There is confusion
+Henry Leverage,henry-leverage,The hollow lens,hollow-lens,68847,,,background,fiction-random,1885,The hollow lens
+Charles N. Crewdson,charles-n-crewdson,Tales of the Road,tales-of-the-road,6103,,,background,fiction-random,1870,Tales of the Road
+Meadows Taylor,meadows-taylor,Tara: A Mahratta Tale,tara,45430,,,background,fiction-random,1808,Tara: A Mahratta Tale
