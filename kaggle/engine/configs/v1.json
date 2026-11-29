@@ -1,0 +1,10 @@
+{
+  "note": "v1: full background model, all variants on held-out and series runs, family ablations, reports",
+  "steps": [
+    {"name": "build", "args": ["build-background", "--data", "{data}", "--split", "{split}", "--out", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--sketch", "27"]},
+    {"name": "eval-main", "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-main", "--validate", "3000"]},
+    {"name": "eval-WL", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-WL", "--options", "{\"families\":\"WL\"}"]},
+    {"name": "eval-AGS", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-AGS", "--options", "{\"families\":\"AGS\"}"]},
+    {"name": "reports", "required": false, "args": ["evaluate", "--reports-only", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/reports-mia", "--variant", "mia"]}
+  ]
+}
