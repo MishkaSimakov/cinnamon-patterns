@@ -405,6 +405,11 @@ def main(argv=None):
     ap.add_argument("--ig-steps", type=int, default=32)
     ap.add_argument("--ig-sub-bs", type=int, default=16)
     ap.add_argument("--n-deletion", type=int, default=300)
+    ap.add_argument("--ig-sets", default="test,transfer",
+                    help="sets to attribute (comma-separated; probe = held-out train-book chunks)")
+    ap.add_argument("--shard", default="0/1", help="attribute every n-th IG chunk: k/n")
+    ap.add_argument("--init-ckpt", help="load weights from ckpt.pt instead of training")
+    ap.add_argument("--attr-only", action="store_true", help="skip evaluation and probes")
     ap.add_argument("--probe-base", action="store_true", help="also probe the untrained encoder")
     ap.add_argument("--limit", type=int, default=0, help="smoke: cap chunks per set")
     ap.add_argument("--log-every", type=int, default=50)
@@ -459,36 +464,55 @@ def main(argv=None):
         print("probe base", json.dumps({k: v["kappa"] for k, v in metrics["probe_base"].items()}),
               flush=True)
 
-    log: list[dict] = []
-    metrics["train"] = train(model, train_set, labels, book_index, allowed, args, dev, pad_id, log)
-    (out / "train_log.json").write_text(json.dumps(log, indent=1))
-    torch.save({k: v.half() for k, v in model.state_dict().items()}, out / "ckpt.pt")
+    if args.init_ckpt:
+        state = torch.load(args.init_ckpt, map_location="cpu")
+        # the book head is not used at inference; skip it if the train books differ
+        own = model.state_dict()
+        state = {k: v.float() for k, v in state.items()
+                 if not (k.startswith("book.") and v.shape != own[k].shape)}
+        model.load_state_dict(state, strict=False)
+        metrics["init_ckpt"] = args.init_ckpt
+    else:
+        log: list[dict] = []
+        metrics["train"] = train(model, train_set, labels, book_index, allowed, args, dev,
+                                 pad_id, log)
+        (out / "train_log.json").write_text(json.dumps(log, indent=1))
+        torch.save({k: v.half() for k, v in model.state_dict().items()}, out / "ckpt.pt")
 
-    logp, _ = predict(model, held, args, dev, pad_id)
-    metrics["eval"] = evaluate(held, logp, labels, meta)
-    print("eval", json.dumps({k: v for k, v in metrics["eval"].items() if k != "per_author"}),
-          flush=True)
-    with gzip.open(out / "preds.jsonl.gz", "wt") as f:
-        for c, lp in zip(held, logp):
-            f.write(json.dumps({"id": c["id"], "set": c["set"], "author": c["author"],
-                                "book": c["book"], "series": c["series"],
-                                "logp": [round(float(v), 4) for v in lp]}) + "\n")
-    _, fp = predict(model, probe_set, args, dev, pad_id)
-    metrics["probe"] = probe_books(probe_set, fp, ["probe", "test"])
-    print("probe", json.dumps({k: v["kappa"] for k, v in metrics["probe"].items()}), flush=True)
+    if not args.attr_only:
+        logp, _ = predict(model, held, args, dev, pad_id)
+        metrics["eval"] = evaluate(held, logp, labels, meta)
+        print("eval", json.dumps({k: v for k, v in metrics["eval"].items() if k != "per_author"}),
+              flush=True)
+        with gzip.open(out / "preds.jsonl.gz", "wt") as f:
+            for c, lp in zip(held, logp):
+                f.write(json.dumps({"id": c["id"], "set": c["set"], "author": c["author"],
+                                    "book": c["book"], "series": c["series"],
+                                    "logp": [round(float(v), 4) for v in lp]}) + "\n")
+        _, fp = predict(model, probe_set, args, dev, pad_id)
+        metrics["probe"] = probe_books(probe_set, fp, ["probe", "test"])
+        print("probe", json.dumps({k: v["kappa"] for k, v in metrics["probe"].items()}),
+              flush=True)
     (out / "metrics.json").write_text(json.dumps(metrics, indent=1))
 
     # integrated gradients on held-out target chunks, evenly spread over each book
+    # (--ig-per-book 0: all chunks); --shard k/n keeps every n-th chunk starting at k
     per_book = collections.defaultdict(list)
-    for c in held:
-        if c["role"] == "target":
+    for c in chunks:
+        if c["set"] in args.ig_sets.split(",") and c["role"] == "target":
             per_book[(c["author"], c["book"])].append(c)
     ig_set = []
     for v in per_book.values():
+        if args.ig_per_book <= 0:
+            ig_set += v
+            continue
         step = max(1, len(v) // args.ig_per_book)
         ig_set += v[::step][: args.ig_per_book]
+    k, n_sh = (int(x) for x in args.shard.split("/"))
+    ig_set = ig_set[k::n_sh]
+    ig_logp, _ = predict(model, ig_set, args, dev, pad_id)
     lab = {a: i for i, a in enumerate(labels)}
-    pred_of = {c["id"]: int(lp.argmax()) for c, lp in zip(held, logp)}
+    pred_of = {c["id"]: int(lp.argmax()) for c, lp in zip(ig_set, ig_logp)}
     model.eval()
     t0 = time.time()
     dels = []

@@ -1,0 +1,10 @@
+{
+  "queues": [
+    [{"name": "adv_mask_attr0", "variant": "adv_mask", "init_from": "adv_mask",
+      "args": ["--attr-only", "--ig-sets", "test,transfer,probe", "--ig-per-book", "0",
+               "--ig-steps", "40", "--shard", "0/2"]}],
+    [{"name": "adv_mask_attr1", "variant": "adv_mask", "init_from": "adv_mask",
+      "args": ["--attr-only", "--ig-sets", "test,transfer,probe", "--ig-per-book", "0",
+               "--ig-steps", "40", "--shard", "1/2"]}]
+  ]
+}

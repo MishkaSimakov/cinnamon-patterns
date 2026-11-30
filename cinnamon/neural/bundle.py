@@ -2,18 +2,18 @@
 
 A Kaggle script kernel is a single file, so `_kernel.py` (git-ignored) embeds the sources of
 cinnamon/__init__.py, cinnamon/neural/*.py, corpus/split.csv and every *.json of the kernel
-directory except kernel-metadata.json; at run time it writes them to $CINNAMON_SRC
+directory except kernel-metadata.json (with --runs FILE, that file is bundled as runs.json
+instead of the directory's runs.json); at run time it writes them to $CINNAMON_SRC
 (/tmp/cinnamon_src), puts that on sys.path and runs the kernel's entry.py as __main__.
 
 Usage:
-  python -m cinnamon.neural.bundle kaggle/neural-train
+  python -m cinnamon.neural.bundle kaggle/neural-train [--runs kaggle/neural-train/runs-seeds.json]
   scripts/kaggle_run.sh kaggle/neural-train <out_dir> --pattern '^(?!.*ckpt)'
 """
 
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,7 +33,7 @@ exec(compile(FILES["entry.py"], "entry.py", "exec"), {{"__name__": "__main__"}})
 '''
 
 
-def bundle(kdir: Path) -> Path:
+def bundle(kdir: Path, runs: Path | None = None) -> Path:
     files = {}
     for p in [ROOT / "cinnamon/__init__.py", *sorted((ROOT / "cinnamon/neural").glob("*.py")),
               ROOT / "corpus/split.csv"]:
@@ -41,6 +41,8 @@ def bundle(kdir: Path) -> Path:
     for p in sorted(kdir.glob("*.json")):
         if p.name != "kernel-metadata.json":
             files[p.name] = p.read_text(encoding="utf-8")
+    if runs is not None:
+        files["runs.json"] = runs.read_text(encoding="utf-8")
     files["entry.py"] = (kdir / "entry.py").read_text(encoding="utf-8")
     meta = json.loads((kdir / "kernel-metadata.json").read_text())
     out = kdir / meta["code_file"]
@@ -49,5 +51,10 @@ def bundle(kdir: Path) -> Path:
 
 
 if __name__ == "__main__":
-    for d in sys.argv[1:]:
-        print(bundle(Path(d).resolve()))
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("kernel_dir")
+    ap.add_argument("--runs", help="bundle this file as runs.json")
+    a = ap.parse_args()
+    print(bundle(Path(a.kernel_dir).resolve(), Path(a.runs).resolve() if a.runs else None))
