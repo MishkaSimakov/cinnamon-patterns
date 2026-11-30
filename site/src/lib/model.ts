@@ -31,7 +31,7 @@ export interface Pattern {
   typicalLift: number | null;
   /** engine 0.3: share of the matches inside quoted dialogue (0–1) */
   speechShare: number | null;
-  /** engine 0.4: background hits behind the lift; bgRare = too few (< 5) to quote a number */
+  /** engine 0.4: background hits behind the lift; bgRare = too few (< 10, or < 25 behind a ×100+ lift) to quote a number */
   bgHits: number | null;
   bgRare: boolean;
   /** engine 0.4: habit | dialect | tags | orthography */
