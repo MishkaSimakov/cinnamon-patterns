@@ -14,7 +14,8 @@ export const VARIANTS = [
   "margin", // predictive lower bound of a new book's log ratio over the background's 95th pct
   "bookauc", // soft-min over books of the book's percentile among background books
   "chunkauc", // soft-min over books of the chunk-level attack AUC
-  "mia", // chunk soft-min AUC − λ·within-author discriminability, with LCB as effect gate
+  "mia", // chunk soft-min AUC − λ·within-author discriminability, gated by a book-level bound
+  "miab", // book soft-min percentile − λ·within-author discriminability + β·tanh(margin)
 ] as const;
 export type Variant = (typeof VARIANTS)[number];
 
@@ -25,10 +26,11 @@ export interface ScoreParams {
   blattMinRate: number; // per token
   blattMinBgRate: number; // per token
   miaGate: "margin" | "lcb" | "none";
+  beta: number; // weight of tanh(margin) in miab
 }
 
 export const DEFAULT_SCORE_PARAMS: ScoreParams = {
-  z: 1.645, tau: 0.05, lambda: 0.5, blattMinRate: 1e-5, blattMinBgRate: 1e-6, miaGate: "margin",
+  z: 1.645, tau: 0.05, lambda: 0.5, blattMinRate: 1e-5, blattMinBgRate: 1e-6, miaGate: "margin", beta: 0.05,
 };
 
 export interface BookInput {
@@ -172,6 +174,7 @@ export interface AllScores {
   bookauc: number;
   chunkauc: number;
   mia: number;
+  miab: number;
   // diagnostics
   minBookAuc: number;
   kw: number;
@@ -224,4 +227,14 @@ export function chunkLevelScores(c: ChunkInput, p: ScoreParams) {
 export function miaScore(chunkauc: number, kw: number, gate: number, p: ScoreParams): number {
   const s = 2 * (chunkauc - 0.5) - p.lambda * kw;
   return gate > 0 ? s : s - 4;
+}
+
+/**
+ * Book-level MIA score: soft-min over the author's books of the book's percentile among
+ * background books of the same length (single-pattern threshold attack on every book), minus
+ * λ × within-author separability, plus β·tanh(margin) to order patterns that saturate the
+ * percentile by how far a new book clears the background's upper tail.
+ */
+export function miabScore(bookauc: number, kw: number, margin: number, p: ScoreParams): number {
+  return bookauc - p.lambda * kw + p.beta * Math.tanh(margin);
 }

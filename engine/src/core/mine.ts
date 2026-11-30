@@ -6,7 +6,7 @@ import {
   specA, specB, specFamily,
 } from "./lattice.js";
 import {
-  bookLevelScores, chunkLevelScores, DEFAULT_SCORE_PARAMS, miaScore, type ScoreParams,
+  bookLevelScores, chunkLevelScores, DEFAULT_SCORE_PARAMS, miaScore, miabScore, type ScoreParams,
   type Variant, VARIANTS,
 } from "./scoring.js";
 import { type Doc, F_ALPHA, F_CAPMID, F_FUNC, F_PROPN, tokenize } from "./tokenize.js";
@@ -350,6 +350,7 @@ export class Session {
       this.scores.chunkauc[s] = r.chunkauc;
       const gate = p.miaGate === "none" ? 1 : p.miaGate === "lcb" ? this.scores.lcb[s] : this.scores.margin[s];
       this.scores.mia[s] = miaScore(r.chunkauc, r.kw, gate, p);
+      this.scores.miab[s] = miabScore(this.scores.bookauc[s], r.kw, this.scores.margin[s], p);
       this.diag!.minBookAuc[s] = r.minBookAuc;
       this.diag!.kw[s] = r.kw;
       this.perBookAuc[s] = r.perBook;

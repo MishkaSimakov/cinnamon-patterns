@@ -222,9 +222,10 @@ export interface BuildOptions {
   budget?: Record<string, number>;
 }
 
-export const DEFAULT_THRESHOLDS: Record<string, number> = { W: 10, L: 15, A: 25, G: 25, S: 1 };
+// Chosen on the full background (162 books, 18.3M tokens): 1.19M patterns, 7.95 MB gzipped.
+export const DEFAULT_THRESHOLDS: Record<string, number> = { W: 5, L: 8, A: 12, G: 12, S: 1 };
 export const DEFAULT_BUDGET: Record<string, number> = {
-  W: 60_000, L: 500_000, A: 700_000, G: 500_000, S: 64,
+  W: 120_000, L: 700_000, A: 600_000, G: 400_000, S: 64,
 };
 export const DEFAULT_CHUNK = 2000;
 
@@ -266,7 +267,7 @@ export class BackgroundBuilder {
     this.chunkLen = opts.chunkLen ?? DEFAULT_CHUNK;
     this.thresholds = { ...DEFAULT_THRESHOLDS, ...(opts.thresholds ?? {}) };
     this.budget = { ...DEFAULT_BUDGET, ...(opts.budget ?? {}) };
-    const lg = opts.sketchLog2 ?? 26;
+    const lg = opts.sketchLog2 ?? 27;
     this.row1 = new Uint8Array(1 << lg);
     this.row2 = new Uint8Array(1 << lg);
     this.smask = (1 << lg) - 1;

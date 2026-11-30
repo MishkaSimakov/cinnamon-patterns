@@ -1,0 +1,13 @@
+{
+  "note": "v3: book-level MIA score (miab) vs the rest; lambda, tau, beta sweeps for miab; reports with miab",
+  "steps": [
+    {"name": "build", "args": ["build-background", "--data", "{data}", "--split", "{split}", "--out", "{out}/background.bin.gz", "--cache", "{tmp}/tok"]},
+    {"name": "eval-main", "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-main", "--validate", "5000"]},
+    {"name": "eval-lam1", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-lam1", "--variants", "miab,mia", "--options", "{\"params\":{\"lambda\":1}}"]},
+    {"name": "eval-lam0", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-lam0", "--variants", "miab", "--options", "{\"params\":{\"lambda\":0}}"]},
+    {"name": "eval-tau02", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-tau02", "--variants", "miab", "--options", "{\"params\":{\"tau\":0.02}}"]},
+    {"name": "eval-tau10", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-tau10", "--variants", "miab", "--options", "{\"params\":{\"tau\":0.1}}"]},
+    {"name": "eval-beta0", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-beta0", "--variants", "miab", "--options", "{\"params\":{\"beta\":0}}"]},
+    {"name": "reports-miab", "required": false, "args": ["evaluate", "--reports-only", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/reports-miab", "--variant", "miab"]}
+  ]
+}
