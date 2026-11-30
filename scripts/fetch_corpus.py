@@ -10,9 +10,13 @@ concatenated. Downloads try www.gutenberg.org/cache/epub/<id>/pg<id>.txt first, 
 cinnamon/gutenberg.py), with a delay between requests. Background books shorter than
 --min-words after cleaning are dropped from the manifest; target books are always kept.
 
+Extra gallery authors (corpus/extras.csv, role "extra") are shown on the site only: they are not
+part of training or eval, so they get their own manifest:
+  uv run python scripts/fetch_corpus.py --books corpus/extras.csv --manifest data/manifest-extras.csv
+
 Usage:
   uv run python scripts/fetch_corpus.py [--books corpus/books.csv] [--data data]
-      [--workers 4] [--delay 1.0] [--min-words 15000] [--only-cached]
+      [--workers 4] [--delay 1.0] [--min-words 15000] [--only-cached] [--manifest path]
 Run downloads without the corporate proxy:
   env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy uv run python scripts/fetch_corpus.py
 """
@@ -47,7 +51,7 @@ def fetch_one(row: dict, cache: Path, delay: float, only_cached: bool) -> tuple[
                 print(f"FAILED {bid} {row['author']} / {row['title']}: {e}", file=sys.stderr)
                 return row, None
             path.write_text(text, encoding="utf-8")
-        parts.append(gutenberg.clean(text))
+        parts.append(gutenberg.clean(text, magazine=row["role"] == "extra"))
     return row, "\n".join(parts)
 
 
@@ -59,6 +63,7 @@ def main() -> int:
     ap.add_argument("--delay", type=float, default=1.0, help="seconds to wait after a download")
     ap.add_argument("--min-words", type=int, default=15000)
     ap.add_argument("--only-cached", action="store_true", help="clean cached files, no network")
+    ap.add_argument("--manifest", type=Path, help="manifest to write (default <data>/manifest.csv)")
     args = ap.parse_args()
 
     cache = args.data / "cache/gutenberg"
@@ -104,7 +109,7 @@ def main() -> int:
 
     order = {(b["author_slug"], b["book_slug"]): i for i, b in enumerate(books)}
     manifest.sort(key=lambda m: order[(m["author_slug"], m["book_slug"])])
-    with (args.data / "manifest.csv").open("w", newline="") as f:
+    with (args.manifest or args.data / "manifest.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(manifest[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(manifest)

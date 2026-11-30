@@ -265,6 +265,37 @@ def _drop_front_noise(lines: list[str]) -> list[str]:
         return out
 
 
+_BYLINE_RE = re.compile(r"^\s*by\s+[A-Z][\w.'’ -]{2,60}$", re.IGNORECASE)
+_CREDIT_RE = re.compile(r"^\s*(Illustrated|Illustrations|Cover|Drawings?)\s+by\b", re.IGNORECASE)
+
+
+def _drop_magazine_front(lines: list[str], max_paras: int = 8) -> list[str]:
+    """Drop a magazine story's opening: title, byline, illustrator credit, editor's blurb.
+
+    Only when a byline ("By FRANK HERBERT") is one of the first three paragraphs. The blurb is
+    a paragraph wrapped in italics (`_..._` or `=...=`) as a whole. Transcriber's notes among
+    them are skipped here and dropped later by `_drop_pg_notes`.
+    """
+    paras = _paragraphs(lines)[:max_paras]
+    bylines = [k for k, (a, b) in enumerate(paras[:3]) if b - a == 1 and _BYLINE_RE.match(lines[a])]
+    if not bylines:
+        return lines
+    cut = 0
+    for k, (a, b) in enumerate(paras):
+        text = " ".join(ln.strip() for ln in lines[a:b])
+        if (
+            k < bylines[0]  # the title
+            or k in bylines
+            or (_CREDIT_RE.match(text) and len(text.split()) <= 8)
+            or (text[:1] in "_=" and text[-1:] in "_=")
+            or _PG_NOTE_MAGAZINE_RE.search(text)
+        ):
+            cut = b
+            continue
+        break
+    return lines[cut:]
+
+
 def _cut_back_matter(lines: list[str]) -> list[str]:
     n = len(lines)
     for i in range(n - 1, max(-1, int(n * 0.9)) - 1, -1):
@@ -313,6 +344,13 @@ _PG_NOTE_RE = re.compile(
     r"(spelling|punctuation|hyphenation)[^.]{0,60}(left|retained|preserved|unchanged)",
     re.IGNORECASE,
 )
+# Magazine mode also catches "Transcriber’s Note" (curly apostrophe) and "... kept as is".
+_PG_NOTE_MAGAZINE_RE = re.compile(
+    r"Project Gutenberg|gutenberg\.org|gutenberg\.net|\be-?text\b|Transcriber['’]?s? note|"
+    r"Distributed Proofread|(printer['’]?s?|typographical) errors|"
+    r"(spelling|punctuation|hyphenation)[^.]{0,60}(left|retained|preserved|unchanged|kept)",
+    re.IGNORECASE,
+)
 
 
 def _paragraphs(lines: list[str]) -> list[tuple[int, int]]:
@@ -353,12 +391,12 @@ def _drop_contents_blocks(lines: list[str], max_frac: float = 0.15) -> list[str]
     return [ln for i, ln in enumerate(lines) if i not in drop]
 
 
-def _drop_pg_notes(lines: list[str]) -> list[str]:
+def _drop_pg_notes(lines: list[str], rx: re.Pattern = _PG_NOTE_RE) -> list[str]:
     """Drop paragraphs that talk about the Project Gutenberg edition rather than the book."""
     keep = []
     for a, b in _paragraphs(lines):
         para = "\n".join(lines[a:b])
-        if _PG_NOTE_RE.search(para):
+        if rx.search(para):
             continue
         keep.extend(lines[a:b])
         keep.append("")
@@ -382,15 +420,23 @@ def _drop_trailing_colophon(lines: list[str]) -> list[str]:
     return out
 
 
-def clean(text: str, drop_headings: bool = True) -> str:
-    """Full cleaning pipeline: boilerplate, markup, front matter, back matter, headings."""
+def clean(text: str, drop_headings: bool = True, magazine: bool = False) -> str:
+    """Full cleaning pipeline: boilerplate, markup, front matter, back matter, headings.
+
+    `magazine` (used for the extra gallery authors' short stories) also drops the story's
+    title, byline, illustrator credit and editor's blurb, and more transcriber's notes. It is
+    off for the training corpus, which stays as the background model was built from it.
+    """
     body = strip_gutenberg_boilerplate(text)
     body = _strip_inline_markup(body)
     lines = _drop_front_noise(body.split("\n"))
     start = find_body_start(lines)
-    lines = _drop_contents_blocks(lines[start:])
+    lines = lines[start:]
+    if magazine:
+        lines = _drop_magazine_front(lines)
+    lines = _drop_contents_blocks(lines)
     lines = _cut_back_matter(lines)
-    lines = _drop_pg_notes(lines)
+    lines = _drop_pg_notes(lines, _PG_NOTE_MAGAZINE_RE if magazine else _PG_NOTE_RE)
     lines = _drop_trailing_colophon(lines)
     if drop_headings:
         lines = [ln for ln in lines if not _is_heading(ln)]

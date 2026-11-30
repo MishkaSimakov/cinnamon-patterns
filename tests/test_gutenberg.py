@@ -76,3 +76,38 @@ def test_is_heading():
 
 def test_count_words():
     assert g.count_words("Don't stop — it's 5 o'clock.") == 4
+
+
+STORY = f"""*** START OF THE PROJECT GUTENBERG EBOOK STORY ***
+
+MISSING LINK
+
+BY FRANK HERBERT
+
+Transcriber’s Note: This etext was produced from Astounding Science
+Fiction, February 1959.
+
+_The Romantics used to say that the eyes were the windows of the Soul.
+A good Alien Xenologist might not put it quite so poetically ... but he
+can, if he’s sharp, read a lot in the look of an eye!_
+
+Illustrated by van Dongen
+
+“We ought to scrape this planet clean,” muttered Umbo Stetson. {PROSE}
+
+Transcriber’s Note:
+
+Obvious errors in punctuation have been silently corrected in this
+version, while spelling and hyphenation have been kept as is.
+
+*** END OF THE PROJECT GUTENBERG EBOOK STORY ***
+"""
+
+
+def test_clean_magazine_story():
+    out = g.clean(STORY, magazine=True)
+    assert out.startswith("“We ought to scrape")
+    assert "HERBERT" not in out and "Illustrated" not in out and "Romantics" not in out
+    assert "Transcriber" not in out and "kept as is" not in out
+    # the default (training corpus) cleaning is unchanged
+    assert g.clean(STORY).startswith("MISSING LINK")
