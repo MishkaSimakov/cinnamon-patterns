@@ -4,10 +4,10 @@
 // bound of their background count: the smallest count of any lattice sub-window that generalises
 // them (absent windows are below their family threshold).
 import { enumerate, FAM_A, FAM_G, FAM_L, FAM_S, FAM_W, specA, specB, specFamily } from "./lattice.js";
-import { type CinnamonParams, cinnamonBook, cinnamonScore } from "./cinnamon.js";
+import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, topicPenalty } from "./cinnamon.js";
 import { kruskalEpsilon2 } from "./stats.js";
 import { symbols } from "./symbols.js";
-import { BOUNDARY, type Doc, F_BOUND, F_FUNC } from "./tokenize.js";
+import { BOUNDARY, type Doc, F_BOUND, F_FUNC, POS_CODE } from "./tokenize.js";
 import type { BackgroundModel } from "./background.js";
 
 export type Slot = { k: "lit" | "abs"; sym: number } | { k: "gap"; max: number };
@@ -26,6 +26,8 @@ export interface Template {
 }
 
 export interface TemplateStats {
+  topic: number; // topic penalty (see cinnamon.ts)
+  presenceRatio: number;
   counts: number[]; // per book
   bgCount: number; // exact count or upper bound
   bgExact: boolean;
@@ -96,7 +98,22 @@ export interface ExtendContext {
 }
 
 /** Per-book counts, background bound, within-author penalty and cinnamon score. */
-export function templateStats(ctx: ExtendContext, t: Template, seedBg: { count: number; books: number } | null): TemplateStats {
+/** Every literal/class content slot of the template is a noun (first occurrence). */
+function templateNounOnly(ctx: ExtendContext, t: Template): boolean {
+  const o = t.occ[0];
+  if (!o) return false;
+  const d = ctx.docs[o.doc];
+  let any = false;
+  for (let i = 0; i < t.slots.length; i++) {
+    const p = slotPosition(t.slots, o, i);
+    if (p < 0 || d.flags[p] & (F_FUNC | F_BOUND)) continue;
+    if (d.pos[p] !== POS_CODE.NOUN) return false;
+    any = true;
+  }
+  return any;
+}
+
+export function templateStats(ctx: ExtendContext, t: Template, seedBg: { count: number; books: number; kb?: number } | null): TemplateStats {
   const n = ctx.docs.length;
   const counts = new Array(n).fill(0);
   for (const o of t.occ) counts[o.doc]++;
@@ -126,14 +143,19 @@ export function templateStats(ctx: ExtendContext, t: Template, seedBg: { count: 
     if (full > 0 && c >= full) continue;
     y[chunkBase[o.doc] + c]++;
   }
+  const bookRate = counts.map((c, d) => c / ctx.E[d]);
+  const pres = chunkPresence(y, chunkDoc, chunkE, bookRate);
   for (let j = 0; j < y.length; j++) y[j] /= chunkE[j];
   const kw = kruskalEpsilon2(y, chunkDoc, n);
   const N = ctx.bg.header.nTokens;
   const cb = cinnamonBook(counts, ctx.E, bgCount, N, ctx.cp);
+  const nounOnly = templateNounOnly(ctx, t);
+  const topic = topicPenalty(pres.presence, pres.expected, seedBg?.kb ?? 1e9, bgCount, nounOnly, ctx.cp);
   const punctOnly = t.slots.every((sl) => sl.k === "gap" || (sl.k === "lit" && (symbols.str[sl.sym] === BOUNDARY || /^[^\p{L}\p{N}]+$/u.test(symbols.str[sl.sym]))));
   if (punctOnly && bgCount / N < (ctx.punctMinBgRate ?? 0)) cb.ok = false;
   return {
-    counts, bgCount, bgExact: exact, bgBooks, kw, cin: cinnamonScore(cb, kw, ctx.cp) - readabilityPenalty(t.slots), robust: cb.robust,
+    counts, bgCount, bgExact: exact, bgBooks, kw, cin: cinnamonScore(cb, kw, ctx.cp) - readabilityPenalty(t.slots) - topic, robust: cb.robust,
+    topic, presenceRatio: (pres.presence + 5) / (pres.expected + 5),
     coverage: cb.coverage, medianRate: cb.medianRate,
   };
 }
@@ -342,7 +364,7 @@ export function slotPosition(slots: Slot[], o: TOcc, i: number): number {
  * those keeping ≥ minShare of the current occurrences, passing the floors and not lowering the
  * score; stops when none qualifies.
  */
-export function extendTemplate(ctx: ExtendContext, seed: Template, seedBg: { count: number; books: number } | null): { t: Template; st: TemplateStats; steps: string[] } {
+export function extendTemplate(ctx: ExtendContext, seed: Template, seedBg: { count: number; books: number; kb?: number } | null): { t: Template; st: TemplateStats; steps: string[] } {
   let cur = seed;
   let st = templateStats(ctx, cur, seedBg);
   const seedCin = st.cin;
@@ -354,7 +376,7 @@ export function extendTemplate(ctx: ExtendContext, seed: Template, seedBg: { cou
       if (op.occ.length < ctx.minShare * cur.occ.length) continue;
       if (op.slots.length > ctx.maxLen) continue;
       const t: Template = { slots: op.slots, occ: op.occ };
-      const s = templateStats(ctx, t, null);
+      const s = templateStats(ctx, t, seedBg ? { count: Infinity, books: 0, kb: seedBg.kb } : null);
       // a near-universal continuation (≥ 80 % of matches) is the more readable form: allow a
       // small drop of the score for it ("with reference" → "with reference to")
       // a class slot added at an edge ("NOUN, as …") must earn its place: +0.05 at least

@@ -13,6 +13,7 @@ export * from "./stats.js";
 export * from "./tokenize.js";
 export * from "./cinnamon.js";
 export * from "./extend.js";
+export * from "./group.js";
 export { symbols } from "./symbols.js";
 
 /**

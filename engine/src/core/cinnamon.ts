@@ -8,10 +8,14 @@ export interface CinnamonParams {
   quantile: number; // low quantile over books of the per-book log lift
   pseudo: number; // pseudo-count added to both sides of the per-book ratio (shrinkage)
   lambda: number; // within-author separability penalty (Kruskal–Wallis ε²), in log-lift units
+  topicScene: number; // weight of the scene-clumping term of the topic penalty
+  topicBackground: number; // weight of the background-burstiness term (noun-only patterns)
+  topicKb: number; // background Gamma shape below which a noun counts as bursty
 }
 
 export const DEFAULT_CINNAMON: CinnamonParams = {
   coverage: 0.75, minRate: 2.5e-5, quantile: 0.2, pseudo: 0.5, lambda: 1,
+  topicScene: 2.5, topicBackground: 0.3, topicKb: 0.3,
 };
 
 /** ~90 % upper confidence value of the background rate from a count (or a count bound) C. */
@@ -55,4 +59,30 @@ export function cinnamonBook(x: ArrayLike<number>, E: ArrayLike<number>, bgCount
 /** Cinnamon score: robust log lift − λ·ε²_KW, or −∞ when a floor fails. */
 export function cinnamonScore(c: CinnamonBook, kw: number, cp: CinnamonParams): number {
   return c.ok ? c.robust - cp.lambda * kw : -Infinity;
+}
+
+/**
+ * Topic/genre penalty (log-lift units). Scene vocabulary clumps: in the author's own books it
+ * occurs in fewer 2000-token chunks than its per-book rate predicts (trail, the deck: 60–75 % of
+ * the Poisson presence; habits 85–100 %). Nouns concentrated in a few background books (Gamma
+ * shape kb < topicKb, i.e. bursty: westerns, sea novels) get a second, smaller term.
+ *   penalty = topicScene · max(0, −log presenceRatio) + topicBackground · max(0, log(topicKb / kb))·[noun-only, C ≥ 25]
+ * presenceRatio = (chunks containing it + 5) / (Σ_chunks (1 − exp(−r_b·e_j)) + 5) with r_b the
+ * book's own rate (the +5 shrinks small counts towards 1).
+ */
+export function topicPenalty(presence: number, expectedPresence: number, kb: number, bgCount: number, nounOnly: boolean, cp: CinnamonParams): number {
+  const ratio = Math.min(1, (presence + 5) / (expectedPresence + 5));
+  let p = cp.topicScene * Math.max(0, -Math.log(ratio));
+  if (nounOnly && bgCount >= 25 && kb < cp.topicKb) p += cp.topicBackground * Math.log(cp.topicKb / Math.max(kb, 1e-3));
+  return p;
+}
+
+/** Observed and Poisson-expected number of chunks containing a pattern (per-book rates). */
+export function chunkPresence(y: ArrayLike<number>, chunkDoc: ArrayLike<number>, chunkE: ArrayLike<number>, bookRate: ArrayLike<number>): { presence: number; expected: number } {
+  let presence = 0, expected = 0;
+  for (let j = 0; j < y.length; j++) {
+    if (y[j] > 0) presence++;
+    expected += 1 - Math.exp(-bookRate[chunkDoc[j]] * chunkE[j]);
+  }
+  return { presence, expected };
 }

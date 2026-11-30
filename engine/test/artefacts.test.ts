@@ -86,7 +86,8 @@ describe("quote and punctuation artefacts", () => {
     expect(rep.patterns.some((p) => [p.rendering, ...p.members].some((m) => m.includes("at any rate")))).toBe(true);
     // without the guard the artefact would rank
     const s2 = mineDocs(docs, model, { minRatio: 1.1, cinnamon: { ...DEFAULT_CINNAMON, minRate: 1e-4 }, punctMinBgRate: 0 });
-    const rep2 = buildReport(s2, "cinnamon", 10);
-    expect(rep2.patterns.some((p) => isPunctOnly(p.key))).toBe(true);
+    // without the guard the artefact ranks among the cinnamon candidates; with it, it does not
+    expect(s2.rank("cinnamon").slice(0, 20).some((q) => isPunctOnly(s2.keys[q]))).toBe(true);
+    expect(s.rank("cinnamon").slice(0, 20).some((q) => isPunctOnly(s.keys[q]) && Number.isFinite(s.scores.cinnamon[q]))).toBe(false);
   });
 });

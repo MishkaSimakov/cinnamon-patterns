@@ -9,10 +9,13 @@ import {
   bookLevelScores, chunkLevelScores, DEFAULT_SCORE_PARAMS, miaScore, miabScore, type ScoreParams,
   type Variant, VARIANTS,
 } from "./scoring.js";
-import { type Doc, F_ALPHA, F_CAPMID, F_FUNC, F_PROPN, tokenize } from "./tokenize.js";
-import { type CinnamonParams, cinnamonBook, cinnamonScore, DEFAULT_CINNAMON } from "./cinnamon.js";
+import { type Doc, F_ALPHA, F_BOUND, F_CAPMID, F_FUNC, F_PROPN, POS_CODE, tokenize } from "./tokenize.js";
+
+const POS_NOUN = POS_CODE.NOUN;
+import { type GroupItem, groupItems, nearOverlap, speechShare } from "./group.js";
+import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, DEFAULT_CINNAMON, topicPenalty } from "./cinnamon.js";
 import {
-  type ExtendContext, extendTemplate, type Template, type TemplateStats, templateKey, templateOf, templateOverlap,
+  type ExtendContext, extendTemplate, slotPosition, type Template, type TemplateStats, templateKey, templateOf, templateOverlap,
   type TOcc, toTOcc,
 } from "./extend.js";
 import { symbols } from "./symbols.js";
@@ -48,6 +51,9 @@ export interface AnalyzeOptions {
   extendMaxLen: number; // longest template (tokens; 0 disables extension)
   fingerprintK: number; // fingerprint (hybrid) patterns added to a cinnamon report
   punctMinBgRate: number; // punctuation-only patterns need this background rate (per token) to be cinnamon
+  displayMinLift: number; // cinnamon display floor on the robust lift
+  dialectSpeech: number; // share of matches inside quoted speech for a dialect form
+  dialectBgRate: number; // a word rarer than this in the background (per token) is non-standard
   /** progress callback: stage name and fraction done in [0, 1] (browser workers) */
   onProgress?: (stage: string, fraction: number) => void;
 }
@@ -78,6 +84,9 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   extendMaxLen: 8,
   fingerprintK: 20,
   punctMinBgRate: 5e-5,
+  displayMinLift: 3,
+  dialectSpeech: 0.9,
+  dialectBgRate: 5e-6,
 };
 
 export interface Occurrences {
@@ -92,6 +101,11 @@ export interface CinnamonCluster {
   stats: TemplateStats | null;
   steps: string[]; // extension operations applied to the head
   key: string;
+  occ: TOcc[]; // matches of the displayed form
+  score: number; // display score (group-adjusted)
+  speechShare: number;
+  variants: { key: string; rendering: string; count: number }[]; // merged entries (incl. this one)
+  dialect: boolean;
 }
 
 /** True when every slot of a key is punctuation or the sentence marker (gap allowed). */
@@ -100,9 +114,6 @@ export function isPunctOnly(key: string): boolean {
   return toks.length > 0 && toks.every((t) => /^[^\p{L}\p{N}]+$/u.test(t));
 }
 
-function cinOf(c: CinnamonCluster, s: Session): number {
-  return c.stats ? c.stats.cin : s.scores.cinnamon[c.cluster.head];
-}
 
 export interface Cluster {
   head: number; // pool slot with the best score
@@ -140,6 +151,9 @@ export class Session {
   cinOk = new Uint8Array(0);
   cinCoverage = new Float64Array(0);
   cinMedianRate = new Float64Array(0);
+  /** topic penalty and presence ratio per pool slot */
+  topic = new Float64Array(0);
+  presenceRatio = new Float64Array(0);
   // chunks
   chunkDoc!: Int32Array;
   chunkE!: Float64Array;
@@ -242,6 +256,7 @@ export class Session {
     const bookScores: { ratio: number; blatt: number; blattW: number; lcb: number; margin: number; bookauc: number; booksWith: number; zproxy: number; cin: number; cinOk: boolean; cinCov: number; cinMed: number }[] = [];
     const N = bg.header.nTokens;
     for (let i = 0; i < bg.size; i++) {
+      if ((i & 0x1ffff) === 0) this.progress("prefilter", (0.6 * i) / bg.size);
       let tot = 0, bw = 0;
       for (let d = 0; d < n; d++) {
         const c = this.counts[d][i];
@@ -266,7 +281,9 @@ export class Session {
       // quotes, bracket styles), not habits; common marks (";", "—", ", —") stay eligible
       if (cb.ok && isPunctOnly(key) && mu < opts.punctMinBgRate) cb.ok = false;
       cand.push(i);
-      bookScores.push({ ...s, zproxy, cin: cb.ok && !isName ? cb.robust : -Infinity, cinOk: cb.ok, cinCov: cb.coverage, cinMed: cb.medianRate });
+      // bare numbers (footnote marks, prices, chapter numbers) are not habits
+      const numeric = /^W:[\d.,]+$/.test(key);
+      bookScores.push({ ...s, zproxy, cin: cb.ok && !isName && !numeric ? cb.robust : -Infinity, cinOk: cb.ok, cinCov: cb.coverage, cinMed: cb.medianRate });
     }
     // sub-pattern explanation (closed-pattern rule): P is explained by a sub-pattern S when
     // its pooled rate ratio is not at least minLift × that of S.
@@ -280,6 +297,7 @@ export class Session {
     const logLift = Math.log(opts.minLift);
     const explainJ = new Int32Array(cand.length).fill(-1); // −1 none, −2 by a non-candidate
     for (let j = 0; j < cand.length; j++) {
+      if ((j & 0x3fff) === 0) this.progress("prefilter", 0.6 + (0.4 * j) / cand.length);
       const i = cand[j];
       const subs = this.subPatterns(i);
       if (!subs.length) continue;
@@ -410,6 +428,8 @@ export class Session {
     const nc = Math.max(1, bg.header.nChunks);
     const mu0 = 1 / bg.header.nTokens;
     this.perBookAuc = new Array(P);
+    this.topic = new Float64Array(P);
+    this.presenceRatio = new Float64Array(P);
     this.progress("chunks", 1);
     for (let s = 0; s < P; s++) {
       if (s % 2000 === 0) this.progress("score", s / P);
@@ -426,8 +446,13 @@ export class Session {
       this.scores.miab[s] = miabScore(this.scores.bookauc[s], r.kw, this.scores.margin[s], p);
       this.scores.hybrid[s] = this.isFrequent(s) ? this.scores.mia[s] : this.scores.miab[s];
       this.scores.fingerprint[s] = this.scores.hybrid[s];
+      // topic penalty: scene clumping in the author's books + background burstiness of nouns
+      const bookRate = this.counts.map((c, d) => c[i] / this.E[d]);
+      const pr = chunkPresence(y, book, e, bookRate);
+      this.presenceRatio[s] = (pr.presence + 5) / (pr.expected + 5);
+      this.topic[s] = topicPenalty(pr.presence, pr.expected, bg.kb(i), bg.C[i], this.nounOnly(i), this.opts.cinnamon);
       this.scores.cinnamon[s] = this.cinOk[s]
-        ? cinnamonScore({ robust: this.cinRobust[s], coverage: this.cinCoverage[s], medianRate: this.cinMedianRate[s], ok: true }, r.kw, this.opts.cinnamon)
+        ? cinnamonScore({ robust: this.cinRobust[s], coverage: this.cinCoverage[s], medianRate: this.cinMedianRate[s], ok: true }, r.kw, this.opts.cinnamon) - this.topic[s]
         : -Infinity;
       this.diag!.minBookAuc[s] = r.minBookAuc;
       this.diag!.kw[s] = r.kw;
@@ -544,6 +569,18 @@ export class Session {
     return out;
   }
 
+  /** True when every content token of pattern i (first occurrence) is a noun. */
+  nounOnly(i: number): boolean {
+    const doc = this.docs[this.firstDoc[i]];
+    let any = false;
+    for (let t = this.firstStart[i]; t < this.firstEnd[i]; t++) {
+      if (doc.flags[t] & (F_FUNC | F_BOUND)) continue;
+      if (doc.pos[t] !== POS_NOUN) return false;
+      any = true;
+    }
+    return any;
+  }
+
   /** Root of the explanation chain of a pool slot (itself if unexplained). */
   explanationRoot(s: number): number {
     let r = s;
@@ -557,7 +594,21 @@ export class Session {
    */
   fullOccurrences(slots: number[], cap = 40000): Map<number, TOcc[]> {
     const want = new Map<number, TOcc[]>();
-    for (const s of slots) if (!this.occFull.has(s)) want.set(s, []);
+    // the clustering sample is complete when no book exceeded its per-book cap: reuse it
+    const perDocCap = Math.max(20, Math.ceil(this.opts.occCap / this.n));
+    for (const s of slots) {
+      if (this.occFull.has(s)) continue;
+      const o = this.occ.get(s);
+      const i = this.pool[s];
+      if (o && this.counts.every((c) => c[i] <= perDocCap)) {
+        const spec = this.specOf[i];
+        const list: TOcc[] = [];
+        for (let j = 0; j < o.doc.length; j++) list.push(toTOcc(o.doc[j], spec, o.start[j], o.end[j]));
+        this.occFull.set(s, list);
+        continue;
+      }
+      want.set(s, []);
+    }
     if (want.size) {
       const bg = this.bg, lat = bg.header.lattice;
       this.docs.forEach((doc, d) => {
@@ -592,42 +643,97 @@ export class Session {
    * specific readable template (see extend.ts); clusters reaching the same template merge.
    */
   cinnamonClusters(k = this.opts.topK): CinnamonCluster[] {
-    const clusters = this.cluster("cinnamon", Math.ceil(k * 1.25));
+    const clusters = this.cluster("cinnamon", Math.ceil(k * 1.6));
     const heads = clusters.map((c) => c.head);
     const occ = this.fullOccurrences(heads);
     const ctx = this.extendContext();
-    const out: CinnamonCluster[] = [];
+    const ext: CinnamonCluster[] = [];
     const byKey = new Map<string, CinnamonCluster>();
-    for (const c of clusters) {
+    clusters.forEach((c, ci) => {
+      this.progress("report", 0.1 + 0.5 * (ci / clusters.length));
       const h = c.head;
       const i = this.pool[h];
       const doc = this.docs[this.firstDoc[i]];
       const slots = templateOf(doc, this.specOf[i], this.firstStart[i], this.firstEnd[i]);
       let res: CinnamonCluster;
-      const seedBg = { count: this.bg.C[i], books: this.bg.Db[i] };
+      const seedBg = { count: this.bg.C[i], books: this.bg.Db[i], kb: this.bg.kb(i) };
+      const hOcc = occ.get(h)!;
       if (!slots || this.opts.extendMaxLen <= 0) {
-        res = { cluster: c, template: null, stats: null, steps: [], key: this.keys[h] };
+        res = { cluster: c, template: null, stats: null, steps: [], key: this.keys[h], occ: hOcc, score: this.scores.cinnamon[h], speechShare: 0, variants: [], dialect: false };
       } else {
-        const seed: Template = { slots, occ: occ.get(h)! };
-        const ext = extendTemplate(ctx, seed, seedBg);
-        const key = ext.steps.length ? templateKey(ext.t.slots) : this.keys[h];
-        res = { cluster: c, template: ext.t, stats: ext.st, steps: ext.steps, key };
+        const seed: Template = { slots, occ: hOcc };
+        const e = extendTemplate(ctx, seed, seedBg);
+        const key = e.steps.length ? templateKey(e.t.slots) : this.keys[h];
+        res = { cluster: c, template: e.t, stats: e.st, steps: e.steps, key, occ: e.t.occ, score: e.st.cin, speechShare: 0, variants: [], dialect: false };
       }
       // same template, or ≥ 50 % of its matches inside an earlier template: one habit
       let prev = byKey.get(res.key);
-      if (!prev && res.template) {
-        prev = out.find((q) => q.template && templateOverlap(res.template!.occ, q.template.occ) >= 0.5);
-      }
-      if (prev) {
-        prev.cluster.members.push(...c.members);
-        continue;
-      }
+      if (!prev && res.template) prev = ext.find((q) => q.template && templateOverlap(res.template!.occ, q.template.occ) >= 0.5);
+      if (prev) { prev.cluster.members.push(...c.members); return; }
       byKey.set(res.key, res);
-      out.push(res);
+      ext.push(res);
+    });
+    // display grouping: variants, overlapping families, dialect
+    for (const r of ext) {
+      r.speechShare = speechShare(this.docs, r.occ);
+      r.dialect = r.template !== null && r.speechShare >= this.opts.dialectSpeech && this.nonStandard(r.template);
     }
-    out.sort((a, b) => cinOf(b, this) - cinOf(a, this));
-    this.lastCinnamon = out.slice(0, k);
+    const items: GroupItem[] = ext.map((r) => ({
+      slots: r.template?.slots ?? null, occ: r.occ, score: r.score, topic: r.stats?.topic ?? this.topic[r.cluster.head], dialect: r.dialect,
+    }));
+    const groups = groupItems(items, this.E.reduce((a, b) => a + b, 0));
+    const out: CinnamonCluster[] = [];
+    for (const g of groups) {
+      const members = g.map((j) => ext[j]);
+      members.sort((x, y) => y.score - x.score);
+      const best = members[0];
+      // representative: a member covering ≥ 60 % of the group's matches (the general form), else the best
+      let rep = best;
+      if (members.length > 1) {
+        const all = members.flatMap((m) => m.occ);
+        const general = members.filter((m) => m !== best && !m.dialect && nearOverlap(all, m.occ, 0) >= 0.6 && m.score >= best.score - 3);
+        if (general.length) rep = general.sort((x, y) => y.occ.length - x.occ.length)[0];
+      }
+      const maxTopic = Math.max(...g.map((j) => items[j].topic));
+      const repTopic = items[ext.indexOf(rep)].topic;
+      const groupScore = best.score - Math.max(0, maxTopic - repTopic);
+      const dialect = members.length > 1 && members.every((m) => m.dialect);
+      const merged: CinnamonCluster = {
+        ...rep, score: groupScore, dialect: dialect || rep.dialect,
+        cluster: { ...rep.cluster, members: [...new Set(members.flatMap((m) => m.cluster.members))] },
+        variants: members.length > 1 ? members.map((m) => ({ key: m.key, rendering: renderKey(m.key), count: m.occ.length })).sort((x, y) => y.count - x.count) : [],
+      };
+      out.push(merged);
+    }
+    out.sort((a, b) => b.score - a.score);
+    // display floor: the habit must hold at ≥ displayMinLift in ~80 % of the books
+    const floor = Math.log(this.opts.displayMinLift);
+    const kept = out.filter((c) => (c.stats ? c.stats.robust : this.cinRobust[c.cluster.head]) >= floor);
+    this.lastCinnamon = kept.slice(0, k);
+    this.progress("report", 0.7);
     return this.lastCinnamon;
+  }
+
+  /** A template with an elided form ('tis, ridin') or a word rare in the background (thet, mebbe). */
+  nonStandard(t: Template): boolean {
+    const o = t.occ[0];
+    if (!o) return false;
+    const d = this.docs[o.doc];
+    for (let i = 0; i < t.slots.length; i++) {
+      const s = t.slots[i];
+      if (s.k !== "lit") continue;
+      const w = symbols.str[s.sym];
+      if (!/\p{L}/u.test(w)) continue;
+      if (w.includes("'") && !/^[a-z]+'(s|t|ll|re|ve|d|m)$/.test(w) && w !== "n't") return true;
+      const p = slotPosition(t.slots, o, i);
+      if (p < 0) continue;
+      let c = -1;
+      enumerate(d, this.bg.header.lattice, (h1, h2, spec, a, b) => {
+        if (a === p && b === p + 1 && (spec & 15) === FAM_W) { const k2 = this.bg.lookup(h1, h2); c = k2 >= 0 ? this.bg.C[k2] : 0; }
+      }, p, p + 1);
+      if (c >= 0 && c / this.bg.header.nTokens < this.opts.dialectBgRate) return true;
+    }
+    return false;
   }
 
   /** Collect occurrences for the clustering scans of several variants in one pass. */
