@@ -68,11 +68,13 @@ export function cinnamonScore(c: CinnamonBook, kw: number, cp: CinnamonParams): 
  * shape kb < topicKb, i.e. bursty: westerns, sea novels) get a second, smaller term.
  *   penalty = topicScene · max(0, −log presenceRatio) + topicBackground · max(0, log(topicKb / kb))·[noun-only, C ≥ 25]
  * presenceRatio = (chunks containing it + 5) / (Σ_chunks (1 − exp(−r_b·e_j)) + 5) with r_b the
- * book's own rate (the +5 shrinks small counts towards 1).
+ * book's own rate (the +5 shrinks small counts towards 1). The scene term is scaled by the
+ * factor min(1, 2·(1 − speech share)): dialogue-dominant patterns clump in dialogue scenes, not topics.
  */
-export function topicPenalty(presence: number, expectedPresence: number, kb: number, bgCount: number, nounOnly: boolean, cp: CinnamonParams): number {
+export function topicPenalty(presence: number, expectedPresence: number, kb: number, bgCount: number, nounOnly: boolean, cp: CinnamonParams, speechShare = 0): number {
   const ratio = Math.min(1, (presence + 5) / (expectedPresence + 5));
-  let p = cp.topicScene * Math.max(0, -Math.log(ratio));
+  // dialogue clumps in dialogue scenes: the scene term applies to the narration share only
+  let p = cp.topicScene * Math.max(0, -Math.log(ratio)) * Math.min(1, 2 * (1 - Math.min(1, speechShare)));
   if (nounOnly && bgCount >= 25 && kb < cp.topicKb) p += cp.topicBackground * Math.log(cp.topicKb / Math.max(kb, 1e-3));
   return p;
 }

@@ -6,6 +6,7 @@
 import { enumerate, FAM_A, FAM_G, FAM_L, FAM_S, FAM_W, specA, specB, specFamily } from "./lattice.js";
 import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, topicPenalty } from "./cinnamon.js";
 import { kruskalEpsilon2 } from "./stats.js";
+import { speechShare } from "./group.js";
 import { symbols } from "./symbols.js";
 import { BOUNDARY, type Doc, F_BOUND, F_FUNC, POS_CODE } from "./tokenize.js";
 import type { BackgroundModel } from "./background.js";
@@ -150,7 +151,7 @@ export function templateStats(ctx: ExtendContext, t: Template, seedBg: { count: 
   const N = ctx.bg.header.nTokens;
   const cb = cinnamonBook(counts, ctx.E, bgCount, N, ctx.cp);
   const nounOnly = templateNounOnly(ctx, t);
-  const topic = topicPenalty(pres.presence, pres.expected, seedBg?.kb ?? 1e9, bgCount, nounOnly, ctx.cp);
+  const topic = topicPenalty(pres.presence, pres.expected, seedBg?.kb ?? 1e9, bgCount, nounOnly, ctx.cp, speechShare(ctx.docs, t.occ));
   const punctOnly = t.slots.every((sl) => sl.k === "gap" || (sl.k === "lit" && (symbols.str[sl.sym] === BOUNDARY || /^[^\p{L}\p{N}]+$/u.test(symbols.str[sl.sym]))));
   if (punctOnly && bgCount / N < (ctx.punctMinBgRate ?? 0)) cb.ok = false;
   return {

@@ -9,7 +9,7 @@ import {
   bookLevelScores, chunkLevelScores, DEFAULT_SCORE_PARAMS, miaScore, miabScore, type ScoreParams,
   type Variant, VARIANTS,
 } from "./scoring.js";
-import { type Doc, F_ALPHA, F_BOUND, F_CAPMID, F_FUNC, F_PROPN, POS_CODE, tokenize } from "./tokenize.js";
+import { type Doc, F_ALPHA, F_BOUND, F_CAPMID, F_FUNC, F_PROPN, F_SPEECH, POS_CODE, tokenize } from "./tokenize.js";
 
 const POS_NOUN = POS_CODE.NOUN;
 import { type GroupItem, groupItems, nearOverlap, speechShare } from "./group.js";
@@ -87,7 +87,7 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   punctMinBgRate: 5e-5,
   displayMinLift: 2,
   displayMinTypical: 4,
-  dialectSpeech: 0.9,
+  dialectSpeech: 0.75,
   dialectBgRate: 5e-6,
 };
 
@@ -136,6 +136,8 @@ export class Session {
   firstEnd!: Int32Array;
   specOf!: Uint16Array;
   capMid!: Uint32Array;
+  /** occurrences whose first real token is inside quoted dialogue, per background index */
+  speech!: Uint32Array;
   unattestedCounts = new Map<number, Uint32Array>();
   unattestedCap = new Map<number, number>();
   // candidate pool
@@ -212,12 +214,13 @@ export class Session {
     this.firstEnd = new Int32Array(size);
     this.specOf = new Uint16Array(size);
     this.capMid = new Uint32Array(size);
+    this.speech = new Uint32Array(size);
     const lat = bg.header.lattice;
     const wantUnatt = this.opts.unattested > 0;
     this.docs.forEach((doc, d) => {
       this.progress("count", d / this.n);
       const cnt = this.counts[d];
-      const fd = this.firstDoc, fs = this.firstStart, fe = this.firstEnd, so = this.specOf, cm = this.capMid;
+      const fd = this.firstDoc, fs = this.firstStart, fe = this.firstEnd, so = this.specOf, cm = this.capMid, sp = this.speech;
       const flags = doc.flags;
       enumerate(doc, lat, (h1, h2, spec, start, end) => {
         const i = bg.lookup(h1, h2);
@@ -233,6 +236,11 @@ export class Session {
           return;
         }
         cnt[i]++;
+        {
+          let t = start;
+          while (t < end - 1 && flags[t] & F_BOUND) t++;
+          if (flags[t] & F_SPEECH) sp[i]++;
+        }
         if (fd[i] < 0) {
           fd[i] = d; fs[i] = start; fe[i] = end; so[i] = spec;
         }
@@ -453,7 +461,9 @@ export class Session {
       const bookRate = this.counts.map((c, d) => c[i] / this.E[d]);
       const pr = chunkPresence(y, book, e, bookRate);
       this.presenceRatio[s] = (pr.presence + 5) / (pr.expected + 5);
-      this.topic[s] = topicPenalty(pr.presence, pr.expected, bg.kb(i), bg.C[i], this.nounOnly(i), this.opts.cinnamon);
+      let tot = 0;
+      for (let d = 0; d < this.n; d++) tot += this.counts[d][i];
+      this.topic[s] = topicPenalty(pr.presence, pr.expected, bg.kb(i), bg.C[i], this.nounOnly(i), this.opts.cinnamon, this.speech[i] / Math.max(1, tot));
       this.scores.cinnamon[s] = this.cinOk[s]
         ? cinnamonScore({ robust: this.cinRobust[s], coverage: this.cinCoverage[s], medianRate: this.cinMedianRate[s], ok: true }, r.kw, this.opts.cinnamon) - this.topic[s]
         : -Infinity;
