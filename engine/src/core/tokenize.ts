@@ -19,6 +19,7 @@ export const F_FUNC = 4; // literal in the abstract view (function word or punct
 export const F_PROPN = 8; // tagged PROPN
 export const F_CAPMID = 16; // capitalised, not the first word of its sentence
 export const F_ALPHA = 32; // contains a letter
+export const F_SPEECH = 64; // inside quoted dialogue (paragraph quote parity)
 
 export const BOUNDARY = "<s>";
 
@@ -48,19 +49,19 @@ function nlp(): Nlp {
 }
 
 /** Version of the token stream; stored in background models built with it. */
-export const TOKENIZER_VERSION = 3;
+export const TOKENIZER_VERSION = 4;
 
 /**
  * Same-length text normalisation applied before tagging (offsets stay valid). Removes Gutenberg
  * transcription conventions that differ between editions and would act as book shortcuts:
- * `_italics_` markers, `[12]` footnote marks, and hyphenated "to-day / to-morrow / to-night"
+ * `_italics_` markers, `[12]` and `{12}` footnote marks, and hyphenated "to-day / to-morrow / to-night"
  * (→ "today " etc.). Quote and dash variants are unified at token level (canonicalPunct).
  */
 export function prenormalize(text: string): string {
   return text
     .replace(/_/g, " ")
     .replace(/\r/g, " ")
-    .replace(/\[\d{1,3}\]/g, (m) => " ".repeat(m.length))
+    .replace(/\[\d{1,3}\]|\{\d{1,3}\}/g, (m) => " ".repeat(m.length))
     .replace(/\b([Tt])o-(day|morrow|night)\b/g, (_m, t: string, w: string) => t + "o" + w + " ");
 }
 
@@ -112,7 +113,6 @@ export function tokenize(name: string, text: string): Doc {
   let nSent = 0;
   let blockStart = 0;
   const bSym = symbols.id(BOUNDARY);
-  const quoteSym = symbols.id('"');
   while (blockStart < norm.length) {
     let blockEnd = Math.min(norm.length, blockStart + BLOCK);
     if (blockEnd < norm.length) {
@@ -163,12 +163,6 @@ export function tokenize(name: string, text: string): Doc {
         tokCe.push(blockStart + starts[i]);
       }
       const info = surface(v);
-      // nested quotation (“‘You …’”): after unifying quote marks, a quote directly after a quote
-      // is the same boundary written twice — keep one token
-      if (info.lit === quoteSym && tokLit.length && tokLit[tokLit.length - 1] === quoteSym) {
-        tokCe[tokCe.length - 1] = blockStart + starts[i] + v.length;
-        continue;
-      }
       let flags = info.flags;
       let tag = tags[i] ?? "X";
       if (flags & F_PUNCT) tag = "PUNCT";
@@ -190,7 +184,9 @@ export function tokenize(name: string, text: string): Doc {
     }
     blockStart = blockEnd;
   }
-  return buildDoc(name, text, tokLit, tokAbs, tokPos, tokFlags, tokCs, tokCe, nSent);
+  void nSent;
+  const t = postProcess(text, { lit: tokLit, abs: tokAbs, pos: tokPos, flags: tokFlags, cs: tokCs, ce: tokCe });
+  return buildDoc(name, text, t.lit, t.abs, t.pos, t.flags, t.cs, t.ce, t.nSent);
 }
 
 function buildDoc(
@@ -296,4 +292,117 @@ export function deserializeDoc(buf: Uint8Array): Doc {
     name: header.name, text, n, lit, abs, pos, flags, cs, ce, widx, exposure: w,
     nSentences: header.nSentences,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Post-pass over the token stream: elisions, nested quotes, dialogue-tag sentence breaks, speech.
+
+interface Stream { lit: number[]; abs: number[]; pos: number[]; flags: number[]; cs: number[]; ce: number[] }
+
+/** Elided forms written with a leading apostrophe ('tis, 'twas, 'em …); h-dropping is checked against the text. */
+const LEAD_ELISIONS = new Set([
+  "tis", "twas", "twere", "twill", "twould", "tisn't", "twasn't", "twon't", "em", "cause", "bout", "gainst",
+  "neath", "tween", "twixt", "til", "nough", "spose", "pon", "e", "im", "er", "ad",
+  "ave", "ow", "ome", "ead", "eard", "eart", "ouse", "orse", "alf", "oo", "ee",
+]);
+/** Elided forms written with a trailing apostrophe (o', an', th' …); g-dropping is checked against the text. */
+const TRAIL_ELISIONS = new Set(["o", "an", "th", "ol", "wi", "fo", "yo", "lo", "jes", "jus", "nothin", "somethin", "anythin", "mornin", "evenin"]);
+const SINGLE_QUOTE = /^[‘’'`]$/;
+
+function postProcess(text: string, t: Stream): Stream & { nSent: number } {
+  const quoteSym = symbols.id('"');
+  const n = t.lit.length;
+  const raw = (i: number) => text.slice(t.cs[i], t.ce[i]);
+  const isLetter = (c: string | undefined) => !!c && /\p{L}/u.test(c);
+  // document vocabulary for h-dropping ('im ⇐ him) and g-dropping (ridin' ⇐ riding)
+  // (only words not glued to an apostrophe count: "ard" in "’ard" is not evidence for "ard")
+  const vocab = new Set<string>();
+  for (let i = 0; i < n; i++) {
+    if (!(t.flags[i] & F_ALPHA)) continue;
+    const gluedLeft = i > 0 && t.lit[i - 1] === quoteSym && t.ce[i - 1] === t.cs[i] && SINGLE_QUOTE.test(raw(i - 1));
+    const gluedRight = i + 1 < n && t.lit[i + 1] === quoteSym && t.cs[i + 1] === t.ce[i] && SINGLE_QUOTE.test(raw(i + 1));
+    if (!gluedLeft && !gluedRight) vocab.add(symbols.str[t.lit[i]]);
+  }
+  const out: Stream = { lit: [], abs: [], pos: [], flags: [], cs: [], ce: [] };
+  const push = (i: number) => {
+    out.lit.push(t.lit[i]); out.abs.push(t.abs[i]); out.pos.push(t.pos[i]); out.flags.push(t.flags[i]);
+    out.cs.push(t.cs[i]); out.ce.push(t.ce[i]);
+  };
+  const pushMerged = (litS: string, from: number, wordIdx: number, to: number) => {
+    const sym = symbols.id(litS);
+    let flags = t.flags[wordIdx] & ~F_FUNC;
+    if (FUNCTION_WORDS.has(litS)) flags |= F_FUNC;
+    out.lit.push(sym);
+    out.abs.push(flags & F_FUNC ? sym : t.abs[wordIdx] === t.lit[wordIdx] ? symbols.id(UPOS[t.pos[wordIdx]]) : t.abs[wordIdx]);
+    out.pos.push(t.pos[wordIdx]); out.flags.push(flags); out.cs.push(t.cs[from]); out.ce.push(t.ce[to]);
+  };
+  for (let i = 0; i < n; i++) {
+    const f = t.flags[i];
+    // leading elision: a single quote glued to the following word ('tis, 'im) that starts a word
+    if (t.lit[i] === quoteSym && SINGLE_QUOTE.test(raw(i)) && !isLetter(text[t.cs[i] - 1])) {
+      let j = i + 1;
+      const markers: number[] = [];
+      while (j < n && t.flags[j] & F_BOUND) { markers.push(j); j++; }
+      if (j < n && t.cs[j] === t.ce[i] && t.flags[j] & F_ALPHA) {
+        const w = symbols.str[t.lit[j]];
+        const r = raw(j);
+        const lowerInitial = r[0] === r[0].toLowerCase();
+        const ok = (LEAD_ELISIONS.has(w) && (lowerInitial || /^t(is|was|were|will|would)/.test(w)))
+          // h-dropping: "h" + form is a word of this text and the form itself is not ("and" ⇐ "hand" is not)
+          || (lowerInitial && vocab.has("h" + w) && !vocab.has(w) && w.length >= 2);
+        if (ok) {
+          for (const m of markers) push(m);
+          pushMerged("'" + w, i, j, j);
+          i = j;
+          continue;
+        }
+      }
+    }
+    // trailing elision: a word glued to a following single quote not followed by a letter (ridin', o')
+    if (f & F_ALPHA && i + 1 < n && t.lit[i + 1] === quoteSym && SINGLE_QUOTE.test(raw(i + 1)) && t.cs[i + 1] === t.ce[i]
+      && !isLetter(text[t.ce[i + 1]])) {
+      const w = symbols.str[t.lit[i]];
+      if (TRAIL_ELISIONS.has(w) || (w.length >= 3 && w.endsWith("in") && vocab.has(w + "g"))) {
+        pushMerged(w + "'", i, i, i + 1);
+        i++;
+        continue;
+      }
+    }
+    // nested quotation (“‘You …’”): a quote right after a quote is the same boundary written twice
+    if (t.lit[i] === quoteSym && out.lit.length && out.lit[out.lit.length - 1] === quoteSym) {
+      out.ce[out.ce.length - 1] = t.ce[i];
+      continue;
+    }
+    push(i);
+  }
+  // dialogue tags: no sentence break between ?" / !" and a lower-case continuation ("…?" asked the Cat)
+  const res: Stream = { lit: [], abs: [], pos: [], flags: [], cs: [], ce: [] };
+  const m = out.lit.length;
+  for (let i = 0; i < m; i++) {
+    if (out.flags[i] & F_BOUND && i >= 2 && i + 1 < m && out.lit[i - 1] === quoteSym) {
+      const prev = symbols.str[out.lit[i - 2]];
+      const next = text.slice(out.cs[i + 1], out.ce[i + 1]);
+      if ((prev === "?" || prev === "!") && out.flags[i + 1] & F_ALPHA && next[0] === next[0].toLowerCase() && next[0] !== next[0].toUpperCase()) {
+        continue; // drop the marker
+      }
+    }
+    res.lit.push(out.lit[i]); res.abs.push(out.abs[i]); res.pos.push(out.pos[i]); res.flags.push(out.flags[i]);
+    res.cs.push(out.cs[i]); res.ce.push(out.ce[i]);
+  }
+  // speech: quote parity within a paragraph (a blank line resets it)
+  let inSpeech = false, nSent = 0, prevEnd = 0;
+  for (let i = 0; i < res.lit.length; i++) {
+    if (res.flags[i] & F_BOUND) { nSent++; continue; }
+    if (/\n[ \t]*\n/.test(text.slice(prevEnd, res.cs[i]))) inSpeech = false;
+    prevEnd = res.ce[i];
+    if (res.lit[i] === quoteSym) {
+      res.flags[i] |= F_SPEECH;
+      inSpeech = !inSpeech;
+      continue;
+    }
+    if (inSpeech) res.flags[i] |= F_SPEECH;
+  }
+  // markers take the speech state of the token they introduce
+  for (let i = 0; i + 1 < res.lit.length; i++) if (res.flags[i] & F_BOUND && res.flags[i + 1] & F_SPEECH) res.flags[i] |= F_SPEECH;
+  return { ...res, nSent };
 }
