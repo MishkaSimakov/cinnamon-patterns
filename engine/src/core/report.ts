@@ -61,7 +61,7 @@ export interface PatternReport {
   kind?: "habit" | "dialect" | "tags" | "orthography";
   /** 0.4: background count behind the lift (an upper bound for long templates and groups' estimate) */
   bgHits?: number;
-  /** 0.4: bgHits < 5: the lift is unstable; display "almost absent in general English (n hits in 162 books)" */
+  /** 0.4: bgIsRare(bgHits, typicalLift): the lift is unstable; display "almost absent in general English (n hits in 162 books)" */
   bgRare?: boolean;
   /** key of the lattice pattern the template was grown from (equals key when not extended) */
   baseKey?: string;
@@ -88,7 +88,15 @@ export interface Report {
 const ENGINE = "cinnamon-engine 0.4";
 
 /** Below this many background hits a lift is not quoted as a number. */
-export const BG_RARE = 5;
+export const BG_RARE = 10;
+
+/**
+ * Thin background evidence: fewer than BG_RARE hits, or a ×100+ lift on fewer than 25 hits (the
+ * multiplier then rests on the ½ pseudo-count). Shown as "almost absent in general English".
+ */
+export function bgIsRare(bgHits: number, typical: number): boolean {
+  return bgHits < BG_RARE || (typical >= 100 && bgHits < 25);
+}
 
 
 
@@ -218,7 +226,7 @@ export function cinnamonPatterns(session: Session, k: number): PatternReport[] {
       speechShare: round(cc.speechShare, 3),
       kind: cc.kind ?? "habit",
       bgHits: Math.round(st.bgCount),
-      bgRare: st.bgCount < BG_RARE,
+      bgRare: bgIsRare(st.bgCount, typicalLift(st.counts, session.E, st.bgCount, N)),
       baseKey: session.keys[h],
       extendedBy: cc.steps,
       ratioIsLowerBound: !st.bgExact,
@@ -302,7 +310,7 @@ function latticeEntry(session: Session, s: number, members: number[], variant: V
       typicalLift: round(typicalLift(counts, session.E, bg.C[i], N), 2),
       speechShare: round(occSpeech(session, s), 3),
       bgHits: bg.C[i],
-      bgRare: bg.C[i] < BG_RARE,
+      bgRare: bgIsRare(bg.C[i], typicalLift(counts, session.E, bg.C[i], N)),
     };
   }
 }

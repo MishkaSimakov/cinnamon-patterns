@@ -2,7 +2,7 @@
 // spaced compounds, spelling alternates, name-free fillers.
 import { describe, expect, it } from "vitest";
 import {
-  F_BOUND, fillersOf, groupGreedy, prenormalize, speechShare, spellingAlternates, symbols, tokenize,
+  bgIsRare, F_BOUND, fillersOf, groupGreedy, prenormalize, speechShare, spellingAlternates, symbols, tokenize,
   unionOccurrences, variantSignature, type Slot, type TOcc,
 } from "../src/core/index.js";
 
@@ -108,5 +108,14 @@ describe("fillers", () => {
     expect(texts).not.toContain("scarecrow");
     expect(texts).not.toContain("woodman");
     expect(texts).toContain("girl");
+  });
+});
+
+describe("thin background evidence", () => {
+  it("flags few hits, and ×100+ lifts on a handful of hits", () => {
+    expect(bgIsRare(7, 139)).toBe(true); // Trollope's "Well;"
+    expect(bgIsRare(13, 144)).toBe(true); // Conrad's "immobility"
+    expect(bgIsRare(13, 34)).toBe(false);
+    expect(bgIsRare(226, 15)).toBe(false);
   });
 });
