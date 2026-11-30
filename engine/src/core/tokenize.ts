@@ -49,20 +49,26 @@ function nlp(): Nlp {
 }
 
 /** Version of the token stream; stored in background models built with it. */
-export const TOKENIZER_VERSION = 4;
+export const TOKENIZER_VERSION = 5;
 
 /**
  * Same-length text normalisation applied before tagging (offsets stay valid). Removes Gutenberg
  * transcription conventions that differ between editions and would act as book shortcuts:
- * `_italics_` markers, `[12]` and `{12}` footnote marks, and hyphenated "to-day / to-morrow / to-night"
+ * `_italics_` markers, `[12]` and `{12}` footnote marks, bracketed stage directions, spaced
+ * compounds ("any one" → "anyone "), and hyphenated "to-day / to-morrow / to-night"
  * (→ "today " etc.). Quote and dash variants are unified at token level (canonicalPunct).
  */
 export function prenormalize(text: string): string {
   return text
     .replace(/_/g, " ")
     .replace(/\r/g, " ")
-    .replace(/\[\d{1,3}\]|\{\d{1,3}\}/g, (m) => " ".repeat(m.length))
-    .replace(/\b([Tt])o-(day|morrow|night)\b/g, (_m, t: string, w: string) => t + "o" + w + " ");
+    // square-bracket spans: footnote marks, [Illustration: …], and stage directions in plays
+    // ([Sits down.]); a span may wrap lines but not cross a blank line
+    .replace(/\[(?:[^\]\n]|\n(?![ \t]*\n)){1,400}\]|\{\d{1,3}\}/g, (m) => m.replace(/[^\n]/g, " "))
+    .replace(/\b([Tt])o-(day|morrow|night)\b/g, (_m, t: string, w: string) => t + "o" + w + " ")
+    // Gutenberg's spaced compound pronouns (any one, some one, every one) are one word, except as
+    // a quantifier ("any one of them"); "no one" is standard spelling and stays two words
+    .replace(/\b([Aa]ny|[Ss]ome|[Ee]very) one\b(?! of\b)/g, (_m, a: string) => a + "one ");
 }
 
 const SKIP_TYPES = new Set(["tabCRLF", "space"]);
