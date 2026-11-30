@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Cinnamon expressions: the habits an author repeats in every book</title>
+    <meta name="description" content="Words, phrases and constructions characteristic of 22 classic authors across all their books, compared with general English. Analyse your own books in the browser; nothing is uploaded." />
+    <meta property="og:title" content="Cinnamon expressions" />
+    <meta property="og:description" content="The words and constructions an author repeats in every book, not just in one series. 22 classic authors, plus your own books, analysed in the browser." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a4532b'/%3E%3Cpath d='M9 22c4-1 7-5 7-12m0 0c0 7 3 11 7 12' stroke='%23fff6ea' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <script>
+      try {
+        const t = localStorage.getItem("theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>This site needs JavaScript: the analysis runs in your browser.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

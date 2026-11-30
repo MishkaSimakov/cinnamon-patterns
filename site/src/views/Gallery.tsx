@@ -1,0 +1,57 @@
+import { useEffect, useState } from "preact/hooks";
+import { Rendering } from "../components/Rendering.tsx";
+import { type GalleryIndex, loadIndex } from "../lib/gallery.ts";
+import { formatLift } from "../lib/model.ts";
+
+export function Gallery() {
+  const [index, setIndex] = useState<GalleryIndex | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    loadIndex().then(setIndex, (e) => setErr(String(e)));
+  }, []);
+  return (
+    <>
+      <section class="hero">
+        <h1>The habits an author repeats in every book</h1>
+        <p class="lede">
+          Ray Bradbury's favourite word was <em>cinnamon</em>; Ben Blatt counted words like it in <cite>Nabokov's Favorite Word Is Mauve</cite>.
+          This project casts a wider net: words, phrases, constructions such as <span class="inline-pat">not … but</span>, even sentence
+          lengths. It keeps only what an author uses more than general English does <em>and</em> in all their different books, so the
+          vocabulary of one series, like <em>Fremen</em> or <em>Barsoom</em>, does not count.
+        </p>
+        <p class="lede-links">
+          <a class="button" href="#/analyze">Analyse your own books</a>
+          <a href="#/how">How it works</a>
+        </p>
+      </section>
+      <section class="gallery">
+        <h2>{index ? index.authors.length : 22} classic authors</h2>
+        <p class="note">
+          Each list compares all of the author's books in the corpus with 162 Project Gutenberg books by other authors. <span class="key"><span class="badge lift">×12</span> = used 12 times as often as in the background</span>, <span class="key"><span class="badge cov full">in 7/7 books</span> = found in every book</span>.
+        </p>
+        {err && <p class="error">Could not load the gallery: {err}</p>}
+        {!index && !err && <p class="note">Loading…</p>}
+        {index && (
+          <ul class="cards">
+            {index.authors.map((a) => (
+              <li>
+                <a class="card" href={`#/author/${a.slug}`}>
+                  <span class="cname">{a.name}</span>
+                  <span class="cbooks">{a.nBooks} books</span>
+                  <ul class="cprev">
+                    {a.preview.map((p) => (
+                      <li>
+                        <Rendering text={p.rendering} />
+                        {p.lift !== null && <span class="badge lift">{formatLift(p.lift)}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

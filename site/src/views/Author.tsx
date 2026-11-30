@@ -1,0 +1,41 @@
+import { useEffect, useState } from "preact/hooks";
+import { ResultView } from "../components/ResultView.tsx";
+import { loadAuthor } from "../lib/gallery.ts";
+import type { AuthorResult } from "../lib/model.ts";
+
+export function Author({ slug }: { slug: string }) {
+  const [r, setR] = useState<AuthorResult | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    setR(null);
+    setErr(null);
+    loadAuthor(slug).then(setR, (e) => setErr(String(e)));
+  }, [slug]);
+  useEffect(() => {
+    if (r) document.title = `${r.name} · Cinnamon expressions`;
+  }, [r]);
+  if (err) return <p class="error">Could not load this author: {err}. <a href="#/">Back to the gallery</a></p>;
+  if (!r) return <p class="note">Loading…</p>;
+  const tokens = r.books.reduce((a, b) => a + (b.tokens ?? 0), 0);
+  return (
+    <article class="author">
+      <p class="crumb"><a href="#/">← All authors</a></p>
+      <h1>{r.name}</h1>
+      <details class="books">
+        <summary>
+          {r.books.length} books{tokens ? ` · ${(tokens / 1e6).toFixed(2)} million tokens` : ""}
+        </summary>
+        <ul>
+          {r.books.map((b) => (
+            <li>
+              <cite>{b.title}</cite>
+              {b.year && <span class="yr"> ({b.year})</span>}
+              {b.series && <span class="series"> · {b.series}</span>}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <ResultView r={r} />
+    </article>
+  );
+}

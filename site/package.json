@@ -1,0 +1,24 @@
+{
+  "name": "cinnamon-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Static site for cinnamon expressions: gallery of classic authors and in-browser analysis",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "gallery": "node scripts/gallery.ts"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}
