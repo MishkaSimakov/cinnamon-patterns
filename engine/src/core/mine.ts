@@ -964,7 +964,7 @@ export class Session {
       const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N, this.unitOf) : 0;
       if (typ < this.opts.orthographyExtreme) c.score = Math.min(c.score, cap);
     }
-    kept.sort((a, b) => b.score - a.score);
+    kept.sort((a, b) => Number(!!a.weak) - Number(!!b.weak) || b.score - a.score); // weaker fill-ins last
     const res = kept.slice(0, k);
     if (subjectList) this.lastSubject = res;
     else this.lastCinnamon = res;

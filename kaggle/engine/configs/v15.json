@@ -1,0 +1,6 @@
+{
+  "note": "engine 0.6 mid reports (v15): weaker fill-ins sorted after the strong habits",
+  "steps": [
+    {"name": "reports-mid", "args": ["evaluate", "--reports-only", "--data", "{data:cinnamon-corpus-mid}", "--split", "{file:mid_split.csv}", "--model", "{file:background-mid.bin}", "--cache", "{tmp}/tok-mid", "--out", "{out}/mid", "--variant", "cinnamon"]}
+  ]
+}
