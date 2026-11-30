@@ -1,0 +1,16 @@
+{
+  "queues": [
+    [{"name": "plain_s2", "variant": "plain",
+      "args": ["--seed", "2", "--epochs", "3", "--ig-per-book", "10", "--ig-steps", "40"]},
+     {"name": "mask_s2", "variant": "mask",
+      "args": ["--seed", "2", "--epochs", "3", "--ig-per-book", "10", "--ig-steps", "40"]},
+     {"name": "adv_mask_l3", "variant": "adv_mask",
+      "args": ["--adv", "3", "--epochs", "3", "--ig-per-book", "10", "--ig-steps", "40"]}],
+    [{"name": "adv_s2", "variant": "adv",
+      "args": ["--seed", "2", "--epochs", "3", "--ig-per-book", "10", "--ig-steps", "40"]},
+     {"name": "adv_mask_s2", "variant": "adv_mask",
+      "args": ["--seed", "2", "--epochs", "3", "--ig-per-book", "10", "--ig-steps", "40"]},
+     {"name": "adv_l3", "variant": "adv",
+      "args": ["--adv", "3", "--epochs", "3", "--ig-per-book", "10", "--ig-steps", "40"]}]
+  ]
+}
