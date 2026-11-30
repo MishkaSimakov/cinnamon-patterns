@@ -95,7 +95,7 @@ export function buildReport(session: Session, variant: Variant = session.opts.va
   session.progress("report", 0);
   if (variant === "cinnamon" && session.opts.fingerprintK > 0) {
     // one pass over the texts for both rankings' first clustering scans
-    session.prefetch(["cinnamon", "fingerprint"], session.opts.topK);
+    session.prefetch(["cinnamon", "fingerprint"], session.opts.topK, { cinnamon: Math.ceil(k * 1.6), fingerprint: session.opts.fingerprintK });
   }
   session.progress("report", 0.1);
   const patterns = variant === "cinnamon" ? cinnamonPatterns(session, k) : latticePatterns(session, variant, k);

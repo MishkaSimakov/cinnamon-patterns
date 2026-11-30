@@ -162,6 +162,7 @@ export class Session {
   chunkCounts: Uint16Array | null = null;
   occ = new Map<number, Occurrences>();
   occFull = new Map<number, TOcc[]>();
+  occCapUsed = new Map<number, number>();
   /** clusters of the last cinnamonClusters() call (report order) */
   lastCinnamon: CinnamonCluster[] | null = null;
   timings: Record<string, number> = {};
@@ -502,11 +503,13 @@ export class Session {
   }
 
   // ---- pass 3: occurrences of selected patterns ----------------------------------------------
-  collectOccurrences(slots: Iterable<number>): void {
+  collectOccurrences(slots: Iterable<number>, perDocCapOf?: (slot: number) => number): void {
     const want = new Set<number>();
     for (const s of slots) if (!this.occ.has(s)) want.add(s);
     if (!want.size) return;
-    const perDocCap = Math.max(20, Math.ceil(this.opts.occCap / this.n));
+    const defCap = Math.max(20, Math.ceil(this.opts.occCap / this.n));
+    const capOf = new Map<number, number>();
+    for (const s of want) { const c = perDocCapOf ? perDocCapOf(s) : defCap; capOf.set(s, c); this.occCapUsed.set(s, c); }
     const acc = new Map<number, { d: number[]; s: number[]; e: number[]; perDoc: number }>();
     for (const s of want) acc.set(s, { d: [], s: [], e: [], perDoc: 0 });
     const bg = this.bg, lat = bg.header.lattice;
@@ -525,6 +528,7 @@ export class Session {
         const k = seen.get(s) ?? 0;
         seen.set(s, k + 1);
         const t = tot.get(s)!;
+        const perDocCap = capOf.get(s)!;
         const step = t > perDocCap ? t / perDocCap : 1;
         if (Math.floor(k / step) !== Math.floor((k + 1) / step) || step === 1) {
           if (a.perDoc >= perDocCap) return;
@@ -595,11 +599,11 @@ export class Session {
   fullOccurrences(slots: number[], cap = 40000): Map<number, TOcc[]> {
     const want = new Map<number, TOcc[]>();
     // the clustering sample is complete when no book exceeded its per-book cap: reuse it
-    const perDocCap = Math.max(20, Math.ceil(this.opts.occCap / this.n));
     for (const s of slots) {
       if (this.occFull.has(s)) continue;
       const o = this.occ.get(s);
       const i = this.pool[s];
+      const perDocCap = this.occCapUsed.get(s) ?? 0;
       if (o && this.counts.every((c) => c[i] <= perDocCap)) {
         const spec = this.specOf[i];
         const list: TOcc[] = [];
@@ -736,11 +740,23 @@ export class Session {
     return false;
   }
 
-  /** Collect occurrences for the clustering scans of several variants in one pass. */
-  prefetch(variants: readonly Variant[], k = this.opts.topK): void {
+  /**
+   * Collect occurrences for the clustering scans of several rankings in one pass. Cinnamon
+   * patterns (rare-ish) are collected completely up to 2500 per book, so template extension
+   * needs no second pass.
+   */
+  prefetch(variants: readonly Variant[], k = this.opts.topK, kFor: Partial<Record<Variant, number>> = {}): void {
     const want = new Set<number>();
-    for (const v of variants) for (const s of this.rank(v).slice(0, Math.max(k * this.opts.clusterScan, k))) want.add(s);
-    this.collectOccurrences(want);
+    const cin = new Set<number>();
+    for (const v of variants) {
+      const kv = kFor[v] ?? k;
+      for (const s of this.rank(v).slice(0, Math.max(kv * this.opts.clusterScan, kv))) {
+        want.add(s);
+        if (v === "cinnamon") cin.add(s);
+      }
+    }
+    const def = Math.max(20, Math.ceil(this.opts.occCap / this.n));
+    this.collectOccurrences(want, (s) => (cin.has(s) ? Math.max(def, 2500) : def));
   }
 
   // ---- redundancy clustering ---------------------------------------------------------------
