@@ -1,229 +1,295 @@
 # cinnamon-patterns
 
-**Trollope's favourite expression is *at the present moment*.** It appears in all 11 of his books
-in the corpus, and in at least 80 % of them it is <!-- num -->×11.8<!-- /num --> as frequent as
-in a background of 162 other Gutenberg books (<!-- num -->×25.7<!-- /num --> pooled over all his
-books):
+**H. G. Wells writes *ever and again*** (every now and then) in 10 of his 11 books. In 162 other
+Gutenberg books it occurs 7 times:
 
-> At the present moment he had something under thirty shillings in his pocket. (*Can You Forgive Her?*)
+> Ever and again some novel shape in vivid colour obtruded. (*The First Men in the Moon*)
 
-**H. G. Wells writes *ever and again*** in 10 of 11 books, pooled at least <!-- num -->×181<!-- /num -->
-the background rate: "Ever and again some novel shape in vivid colour obtruded." (*The First Men in
-the Moon*). Edgar Rice Burroughs never spends the rest of the day. He spends *the balance of* it
-(<!-- num -->×41.7<!-- /num --> pooled, 14/14 books): "Thus passed the balance of the afternoon."
+**Edgar Rice Burroughs never spends the rest of the day; he spends *the balance of* it**, in all 14
+books, 40 times as often as the background: "during the balance of the trip" (*The Return of
+Tarzan*). **Trollope** writes *might probably* in 10 of 11 books, a phrase almost absent elsewhere
+(8 hits in 162 books): "no conduct which he might probably have to forget" (*Barchester Towers*).
 
 These are **cinnamon expressions**: words, phrases, gapped templates and punctuation habits that an
-author uses far more than general English does, in every book rather than in one series.
+author uses far more than general English does, in nearly every book rather than in one series.
 
-- **Gallery:** precomputed lists, with example fragments, for 22 classic authors:
-  https://mishkasimakov.github.io/cinnamon-patterns/
-- **Analyse your own books** in the browser (nothing is uploaded; 12 Conan Doyle novels take
-  about <!-- num -->25 s<!-- /num -->): https://mishkasimakov.github.io/cinnamon-patterns/#/analyze
-- **Method in detail:** [docs/algorithm.md](docs/algorithm.md). **Neural experiment:**
-  [docs/neural.md](docs/neural.md).
+- **Gallery:** lists with example fragments for 22 classic authors
+  (https://mishkasimakov.github.io/cinnamon-patterns/) and 10 mid-century ones, from Philip K. Dick
+  to Robert E. Howard (https://mishkasimakov.github.io/cinnamon-patterns/#/mid).
+- **Analyse your own books** in the browser, against either background. Nothing is uploaded:
+  https://mishkasimakov.github.io/cinnamon-patterns/#/analyze
+- **Details:** [docs/algorithm.md](docs/algorithm.md) (method, formulas, evaluation) and
+  [docs/neural.md](docs/neural.md) (the transformer experiment).
 
 ## The idea
 
 Ben Blatt's *Nabokov's Favorite Word Is Mauve* (2017) calls an author's statistically favourite
-words "cinnamon words": words the author uses much more often than the language on average
+words "cinnamon words": words the author uses far more often than the language does on average
 (Nabokov's *mauve*). Reading an author, you often feel that something keeps coming back without
-being able to say what. A list of single words rarely captures that feeling. A construction such as
-*not X, but Y*, *it may be VERB that* or an inverted dialogue tag (*declared the Glass Cat*) often
-does. So this project generalises cinnamon words to **cinnamon expressions**: any countable
-construction, including discontinuous ones and ones with a part-of-speech slot. Each expression
-comes with fragments from the books, so you can see what repeats.
+being able to say what. A single word rarely explains that feeling. A construction often does:
+*not X, but Y*, *it may be VERB that*, an inverted dialogue tag (*"…," was the reply.*). So this
+project generalises cinnamon words to **cinnamon expressions**: any countable construction,
+including discontinuous ones and ones with a part-of-speech slot. Every expression comes with
+fragments from the books, so you can see what repeats.
 
 **The Fremen case.** "Fremen" is very frequent in Frank Herbert, but only because of the Dune
 books. A word that is frequent because of one book or one series is that book's vocabulary, not the
-author's habit, and it should not count. A plain frequency ratio fails here. Mined on the Barsoom
-books alone, its top ten for Burroughs is the series: *tars, sword, pits, red men, plaza, hordes,
-warriors…*
+author's habit, and it should not count. A plain frequency ratio fails here: mined on the Barsoom
+books alone, its top ten for Burroughs is the series (*tars, sword, pits, red men, plaza, hordes,
+warriors…*).
 
-**Membership inference.** The criterion is easiest to state as a membership-inference attack.
-Imagine an attacker who sees an unseen passage and must say whether it was written by this author
-or comes from general English. A good feature makes that attack succeed. The same attack should
-also fail at telling the author's own books apart, because a feature that identifies *which* book a
-passage comes from is a Fremen feature. The scores below implement both sides: a lift that must
-hold in nearly every book, and a penalty for features that separate the author's books.
+**Membership inference.** The criterion is easiest to state as a membership-inference attack. An
+attacker sees an unseen passage and must say whether this author wrote it or it comes from general
+English. A good feature makes that attack succeed. The same attack should fail at telling the
+author's own books apart, because a feature that identifies *which* book a passage comes from is a
+Fremen feature. The score implements both sides: a lift that must hold in nearly every book, and a
+penalty for features that separate the author's books.
 
 ## How it works
 
-The engine is one TypeScript implementation, used by the Node CLI, the Kaggle experiments and the
-browser.
+One TypeScript engine (`engine/`) serves the Node CLI, the Kaggle experiments and the browser.
 
-1. **Pattern families.** Each text is tokenised and POS-tagged with
-   [wink-nlp](https://github.com/winkjs/wink-nlp). From each sentence the engine emits five
-   families of patterns:
-   - **W**: single words and punctuation marks (*immobility*, `;`);
-   - **L**: literal 2- to 4-grams (*at the present moment*);
-   - **A**: abstract 2- to 5-grams, where content words become their POS tag (`it may be VERB that`);
-   - **G**: gapped templates `X … Y` with function-word anchors and a gap of 1–4 tokens (*not … but*,
-     *as … as*);
-   - **S**: sentence-length bins.
+1. **Patterns.** Texts are tokenised and POS-tagged with
+   [wink-nlp](https://github.com/winkjs/wink-nlp), after normalising Gutenberg typography (quotes,
+   dashes, italics, footnote marks, elisions such as *'tis*, and bracketed stage directions). Each
+   sentence emits single words (*immobility*), literal 2–4-grams (*at the present moment*), 2–5-grams
+   with POS slots (`in an NOUN to VERB`), gapped templates with function-word anchors (*not … but*)
+   and sentence-length bins. Proper names are excluded.
+2. **Background.** The same patterns are counted over a background corpus, either 162 classic
+   books or 526 mid-century magazine stories (see [Eras and backgrounds](#eras-and-backgrounds)).
+   The model stores counts, how many books and chunks contain each pattern, and how bursty it is.
+3. **Score.** For each of the author's books the engine computes a log lift against a cautious
+   (90 % upper) estimate of the background rate. The score is the **20th percentile over books**,
+   so the lift must hold in about 80 % of them. It is reduced by how well the pattern separates the
+   author's books (Kruskal–Wallis effect size), and by a penalty for words that clump into scenes.
+   **Floors:** present in at least 75 % of the books, with a median rate of at least 3 per 100k
+   words.
+4. **Short stories** are pooled, in order, into units of about 20,000 tokens before these per-book
+   statistics, because a 3,000-word story cannot show a habit used once per 20,000 words. The site
+   still reports coverage per text ("in 21/33 books").
+5. **Display number.** "×N" is the **typical lift**: the author's rate in a typical (median) book
+   divided by the background rate. When the background has fewer than 10 hits, or a ×100+ lift rests
+   on fewer than 25, the site writes **"almost absent in general English (n hits)"** instead of a
+   number. A list shows entries with a typical lift of at least ×4 and a robust lift of at least ×2.
+   When fewer than 10 entries pass, weaker ones (robust ×1.5, typical ×2.5) fill it and are marked
+   **"weaker"**.
+6. **Two lists.** **Habits** are the cinnamon expressions. **Recurring subject matter** holds
+   single concrete words that are consistent across the books but name things, places, creatures or
+   people, according to their main WordNet sense (Zane Grey: *trail, tracks, ridge, hoofs*). A rare
+   synonym of a common word stays a habit, because using it is a choice of word (*edifice* for
+   *building*).
+7. **Grouping.** Variants of one word or phrase merge (*trail · trails · trail.*), as do templates
+   matching the same spans. Three kinds become one entry each: **dialogue tags** (*"…," declared
+   the · "…?" asked the*), **dialect** (elided or non-standard spellings used mostly in speech:
+   *thet · mebbe*) and **spelling preferences** (*toward* over *towards*, *gray* over *grey*). Each
+   entry shows its **speech share**, the share of matches inside quoted dialogue, so a character's
+   voice is not mistaken for the narrator's.
+8. **Templates and fragments.** Each entry is grown into its most specific readable template
+   (*rate* → *at any rate*), its slots list their fillers (`in an NOUN to VERB` → *effort 43, attempt
+   24, endeavor 8*), and it comes with example sentences drawn round-robin from the books.
 
-   Proper names are excluded.
-2. **Background model.** The same lattice is counted over 162 background novels by other authors
-   (<!-- num -->18.3M<!-- /num --> tokens). The model stores, per pattern, its total count, the
-   number of books and of 2000-token chunks that contain it, and negative-binomial shapes for its
-   variation between books and chunks: <!-- num -->1,187,888<!-- /num --> patterns,
-   <!-- num -->7.90 MB<!-- /num --> gzipped. The browser loads the same file.
-3. **Cinnamon score** (the display ranking). For each pattern and each of the author's books b, the
-   engine computes a per-book log lift against a cautious (90 % upper) estimate of the background
-   rate, with a pseudo-count of ½ on both sides. The score is the **20th percentile of the per-book
-   lifts**, so it is the lift that about 80 % of the books reach, minus a penalty for how well the
-   pattern separates the author's books (Kruskal–Wallis ε² over chunks). **Floors:** the pattern
-   must occur in at least 75 % of the books, and its median per-book rate must be at least 3 per
-   100k words. A series word usually fails the floor, the percentile or both.
-4. **Fingerprint score** (the attribution ranking). A membership-inference score in the strict
-   sense: how well the pattern's counts separate the author's chunks and books from background
-   ones, using the background's negative-binomial distribution, minus the same
-   within-author penalty. It favours frequent function-word habits, which detect an author well but
-   look dull in a list, so the site shows it as a toggle.
-5. **Redundancy and maximal templates.** Patterns that are explained by a sub-pattern, or whose
-   matches overlap, are merged into one cluster. The cluster head is then grown greedily into its
-   most specific template that keeps most of the matches and does not lower the score: `rate`,
-   `at any` and `at any … not` all show up as *at the present moment* or *at any rate*. Each slot
-   and gap lists its most frequent fillers: Trollope's `it may be VERB that` is filled by
-   *said, presumed, imagined, remembered, supposed*.
-6. **Fragments.** Each expression comes with example sentences drawn round-robin from the books,
-   with the match highlighted.
+A second ranking, the **fingerprint**, is the membership-inference score in the strict sense (chunk
+and book AUC against the background's negative-binomial model). It detects authors well, but its
+lists are dominated by *be*, *that* and *to*, so the site shows it as a toggle.
+
+## Eras and backgrounds
+
+"Far more than general English" depends on which English. There are two backgrounds:
+
+| background | texts | era | use it for |
+|---|---|---|---|
+| **classic** (`background-v4`) | 162 Gutenberg books (18.3M tokens) by 134 authors born 1752–1892 | roughly 1800–1930 novels | 19th- and early 20th-century prose |
+| **mid-century** (`background-mid-v1`) | 526 texts by 312 authors (17.7M tokens) born 1893–1940, mostly magazine fiction | roughly 1925–1970 | pulp and mid-century fiction, early science fiction |
+
+Pick the background of the author's era. Against the wrong one, the list fills with era vocabulary.
+Frank Herbert's five public-domain stories against the classic background show *we've* (first, ×12),
+*onto*, *someone*, *they'd* and *around the*. Against the mid-century background all but a weak
+*we've* disappear, and what stays is his: the dialogue tags, sentence-initial *Presently,* (×71)
+and *he glanced at* (×15).
+
+**Contemporary texts have no matching background yet.** There is no cleanly licensed source of
+recent fiction with author structure. Modern prose analysed against the mid-century background will
+show some era words.
+
+Blatt's namesake finding was Ray Bradbury's *cinnamon*. The 12 public-domain Bradbury stories here
+(70,166 words of early pulp from the 1940s and 50s) contain the word zero times.
 
 ## Results
 
-The corpus is 463 Project Gutenberg books: 233 by 22 target authors and 230 by other authors as
-background. A fixed split (`corpus/split.csv`) holds out about 30 % of each target author's books,
-and 30 % of the background authors.
+The classic corpus has 463 Project Gutenberg books: 233 by 22 target authors, plus 230 background
+books. The mid-century corpus has 192 texts by 10 target authors and 750 background texts by 446
+authors. Fixed splits (`corpus/split.csv`, `corpus/mid_split.csv`) hold out about 30 % of each
+target author's books and 30 % of the background authors.
 
 ### Evaluation
 
-Each ranking's top 30 patterns are used as an untrained detector: an unseen passage scores the mean
-negative-binomial z-score of those patterns' counts. The table gives the AUC on 1000-token chunks
-of the author's unseen books against background and other authors' unseen books.
+Each list's top 30 entries serve as an untrained detector: an unseen passage scores the mean
+negative-binomial z-score of their counts. The tables give the AUC on 1000-token chunks of the
+author's unseen books against unseen background books and other authors' unseen books.
 
 - **Held-out**: mined on the author's train books, tested on their test books.
-- **Series transfer**: mined on one series (Barsoom, Oz, Holmes, Barsetshire, Cthulhu, Tom Sawyer),
-  tested on the author's other books.
+- **Series transfer**: mined on one series only, tested on the author's other books. Classic:
+  Barsoom, Oz, Holmes, Barsetshire, Cthulhu and Tom Sawyer. Mid-century: Conan, Lensman and
+  Terro-Human.
 - **Leakage**: share of the top 30 that is a name, has more than half its occurrences in one book,
   or more than half its rate mass in one series.
 
-| ranking | held-out AUC | worst book | 5000-token chunks | leakage | series AUC | series leakage |
+**Classic authors** (engine 0.6, background-v4):
+
+| list | held-out AUC | worst book | leakage | series AUC | series leakage | top 100: held-out / series |
 |---|---|---|---|---|---|---|
-| raw ratio | <!-- num -->0.758<!-- /num --> | <!-- num -->0.675<!-- /num --> | <!-- num -->0.906<!-- /num --> | <!-- num -->70.6 %<!-- /num --> | <!-- num -->0.725<!-- /num --> | <!-- num -->53.9 %<!-- /num --> |
-| Blatt's rules | <!-- num -->0.807<!-- /num --> | <!-- num -->0.727<!-- /num --> | <!-- num -->0.937<!-- /num --> | <!-- num -->47.7 %<!-- /num --> | <!-- num -->0.783<!-- /num --> | <!-- num -->38.3 %<!-- /num --> |
-| Zeta (Burrows/Craig) | **<!-- num -->0.908<!-- /num -->** | <!-- num -->0.858<!-- /num --> | <!-- num -->0.966<!-- /num --> | <!-- num -->10.0 %<!-- /num --> | <!-- num -->0.879<!-- /num --> | <!-- num -->29.4 %<!-- /num --> |
-| fingerprint | <!-- num -->0.900<!-- /num --> | <!-- num -->0.843<!-- /num --> | <!-- num -->0.966<!-- /num --> | <!-- num -->0.6 %<!-- /num --> | **<!-- num -->0.885<!-- /num -->** | <!-- num -->7.2 %<!-- /num --> |
-| **cinnamon** | <!-- num -->0.897<!-- /num --> | <!-- num -->0.853<!-- /num --> | **<!-- num -->0.980<!-- /num -->** | <!-- num -->2.4 %<!-- /num --> | <!-- num -->0.853<!-- /num --> | <!-- num -->8.9 %<!-- /num --> |
+| raw ratio¹ | 0.758 | 0.675 | 70.6 % | 0.725 | 53.9 % | 0.859 / 0.832 |
+| Blatt's rules¹ | 0.807 | 0.727 | 47.7 % | 0.783 | 38.3 % | 0.891 / 0.862 |
+| Zeta (Burrows/Craig) | **0.911** | **0.864** | 10.0 % | 0.875 | 30.6 % | 0.922 / 0.897 |
+| fingerprint | 0.903 | 0.850 | **0.6 %** | **0.881** | **7.2 %** | 0.926 / 0.879 |
+| **habits** | 0.891 | 0.850 | 1.8 % | 0.864 | 7.8 % | **0.938 / 0.906** |
+| subject matter | 0.712 | 0.655 | 22.2 % | 0.698 | 22.3 % | 0.720 / 0.737 |
 
-With the top 100 instead of the top 30, cinnamon is the best detector: <!-- num -->0.941<!-- /num -->
-held-out and <!-- num -->0.905<!-- /num --> on series transfer (Zeta <!-- num -->0.922<!-- /num -->
-and <!-- num -->0.897<!-- /num -->).
+¹ From the engine 0.2 run (same split and protocol, earlier tokenizer); these baselines were not
+re-run.
 
-What the table says:
+**Mid-century authors** (engine 0.6, background-mid-v1):
 
-- Zeta is a strong detector, but <!-- num -->29 %<!-- /num --> of its series-mined top 30 is names
-  and one-book items. The raw ratio and Blatt's rules are 10–15 AUC points worse, and <!-- num -->38–71 %<!-- /num --> of their top 30 leaks.
-- Cinnamon detects about as well as Zeta while leaking far less, and it is readable:
-  <!-- num -->82 %<!-- /num --> of its top 30 are at least ×5 above the background, against
-  <!-- num -->22 %<!-- /num --> for the fingerprint (measured in engine v1), whose lists are dominated by *be*, *that* and
-  *to*.
-- Its weak spot is series transfer (<!-- num -->0.853<!-- /num --> vs <!-- num -->0.885<!-- /num -->).
-  Mined on one series only, it keeps that series' lexical habits: Barsoom gives *warriors, sword*,
-  Holmes gives *my companion, clue, cab*. Mined on all of an author's books, as in the gallery,
-  coverage across series removes most of them.
+| list | held-out AUC | without Herbert | leakage | without Herbert | series AUC | series leakage |
+|---|---|---|---|---|---|---|
+| Zeta | **0.928** | **0.924** | 25.7 % | 17.4 % | **0.934** | 11.1 % |
+| fingerprint | 0.886 | 0.881 | 19.0 % | 10.4 % | 0.919 | **0 %** |
+| **habits** | 0.878 | 0.878 | **15.7 %** | **7.0 %** | 0.901 | **0 %** |
+| subject matter | 0.747 | 0.774 | 39.5 % | 32.8 % | 0.835 | 5.6 % |
 
-Full method and protocol: [docs/algorithm.md](docs/algorithm.md).
+Herbert has only 5 stories, so his held-out run mines 2–3 of them and every pattern is concentrated
+in one: 93 % leakage for every list. The other columns leave him out.
+
+What the tables say:
+
+- **Zeta is the strongest detector**, but it leaks: 31 % of its series-mined classic top 30 is
+  names and one-book items. The raw ratio and Blatt's rules are 10–15 AUC points worse, and 38–71 %
+  of their top 30 leaks.
+- **Habits detect almost as well as Zeta, leak far less, and are readable.** With the top 100 they
+  are the best detector of all on classic authors. They lose a little on classic series transfer:
+  mined on one series only, a few of that series' words survive. Mined on all of an author's books,
+  as in the gallery, coverage across series removes them.
+- **The Fremen guard holds on mid-century series.** Mined on the Conan stories only, Howard's habits
+  transfer to his other stories at 0.901 with no leakage. Lensman reaches 0.898 and Terro-Human 0.905.
+  No *Conan*, *Cimmerian*, *Hyborian*, *Lensman*, *Arisia* or *Boskone* appears in the habits or
+  the subject matter.
+- **Subject matter is a poor detector and leaky**, which is why it is kept out of the habits.
 
 ### Audit of the lists
 
-A separate read-through classified every entry of the 22 cinnamon top-20 lists (440 entries):
+An independent read-through classified every entry of the 22 classic top-20 lists by hand. On
+engine 0.3 (435 entries):
 
 | class | share |
 |---|---|
-| genuine habit of the author | <!-- num -->77.7 %<!-- /num --> |
-| topic or genre vocabulary used in every book | <!-- num -->7.7 %<!-- /num --> |
-| generic, real but unremarkable (*the fact that*) | <!-- num -->5.9 %<!-- /num --> |
-| opaque template (`ADJ NOUN of ADJ`) | <!-- num -->4.5 %<!-- /num --> |
-| characters' dialect or spelling | <!-- num -->3.9 %<!-- /num --> |
-| transcription artefact | <!-- num -->0.2 %<!-- /num --> |
-| series vocabulary (Fremen) | <!-- num -->0 %<!-- /num --> |
+| genuine habit of the author | 82.3 % |
+| generic, real but unremarkable (*the fact that*) | 5.1 % |
+| opaque template (`ADJ NOUN of ADJ`) | 6.7 % |
+| characters' dialect or spelling | 3.2 % |
+| topic or genre vocabulary used in every book | 2.5 % |
+| transcription artefact | 0.2 % |
+| series vocabulary (Fremen) | 0 % |
 
 - **Fremen stress test: passed.** Series names and coinages of nine series authors (Barsoom, Oz,
-  Holmes, Barsetshire, Cthulhu, Huck and Tom, Psmith, the Jungle Books, Wessex) appear nowhere in
-  their top 40.
-- **Blind test on W. W. Jacobs**, who is in neither the corpus nor the background (7 books): *said
-  the other*, "he said, slowly.", *the indignant*, *regarding him*. A Jacobs reader would recognise
-  them. His Cockney dialect also shows, but as many badly rendered entries.
-- Best lists: Trollope, James and Hawthorne (20 of 20 habits), Austen and Eliot (19). Weakest:
-  Kipling, Wodehouse and Twain, whose lifts sit at ×2–4 against this background, and Zane Grey.
+  Holmes, Barsetshire, Cthulhu, Huck and Tom, Psmith, the Jungle Books, Wessex) appear in no list.
+- **Blind test on W. W. Jacobs**, who is in neither corpus (7 books): the list leads with his comic
+  dialogue tags (*"…," said the other*, *he said, slowly.*), *regarding him* and one entry for his
+  Cockney dialect. A Jacobs reader would recognise it.
+- Later releases fixed what the audit found: over-merged entries, stage directions, compound
+  spellings (*any one should* counted as *one should*), and topic words. Splitting off the subject
+  matter cut concrete topic words in the 22 top-20 habit lists from 12 to 3.
 
-### A few findings
+### Findings
 
-Lift = the robust lift (reached by about 80 % of the books); pooled = author rate over background
-rate. "≥" marks a lower bound.
+×N = typical lift. All quotes were checked verbatim against the texts.
 
-| author | expression | lift | pooled | books |
+**Classic authors** (against the classic background):
+
+| author | expression | ×N | books | quote |
 |---|---|---|---|---|
-| Trollope | *at the present moment*; *might probably* | <!-- num -->×11.8<!-- /num -->; <!-- num -->×9.5<!-- /num --> | <!-- num -->×25.7<!-- /num -->; <!-- num -->×69.4<!-- /num --> | 11/11; 10/11 |
-| George Eliot | *a sense that* (Henry James too) | <!-- num -->×15.0<!-- /num --> | <!-- num -->×39.4<!-- /num --> | 8/8 |
-| L. Frank Baum | *declared the* (inverted tag: "declared the Glass Cat") | <!-- num -->×15.9<!-- /num --> | <!-- num -->×105.5<!-- /num --> | 14/14 |
-| Jane Austen | *her being* (gerund with possessive), *attachment* | <!-- num -->×10.1<!-- /num -->, <!-- num -->×11.1<!-- /num --> | <!-- num -->×24.8<!-- /num -->, <!-- num -->×21.2<!-- /num --> | 7/7 |
-| Hawthorne | *likewise* | <!-- num -->×9.0<!-- /num --> | <!-- num -->×17.7<!-- /num --> | 9/9 |
-| Jack London | sentence-initial *Also,* | <!-- num -->×8.4<!-- /num --> | <!-- num -->×26.1<!-- /num --> | 10/10 |
-| Conan Doyle | *"…," said he.* (in all 12 books, Holmes or not) | <!-- num -->×8.3<!-- /num --> | <!-- num -->≥×28.6<!-- /num --> | 12/12 |
-| H. G. Wells | *ever and again* | <!-- num -->×8.3<!-- /num --> | <!-- num -->≥×181<!-- /num --> | 10/11 |
-| Henry James | *she presently* | <!-- num -->×6.3<!-- /num --> | <!-- num -->×40.8<!-- /num --> | 10/10 |
-| Joseph Conrad | *immobility* | <!-- num -->×5.7<!-- /num --> | <!-- num -->×144.3<!-- /num --> | 10/10 |
-| Lovecraft | *nameless* | <!-- num -->×4.3<!-- /num --> | <!-- num -->×47.1<!-- /num --> | 13/13 |
-| Edith Wharton | *their eyes met* | <!-- num -->×4.2<!-- /num --> | <!-- num -->×14.8<!-- /num --> | 9/9 |
-| Stevenson | *had scarce* | <!-- num -->×3.6<!-- /num --> | <!-- num -->×39.1<!-- /num --> | 10/10 |
-| Oscar Wilde | *one should* ("One should always be in love.") | <!-- num -->×3.2<!-- /num --> | <!-- num -->×19.3<!-- /num --> | 9/10 |
+| H. G. Wells | *ever and again* | almost absent (7 hits) | 10/11 | "Ever and again I found her hazel eyes upon me." (*In the Days of the Comet*) |
+| Anthony Trollope | *might probably* | almost absent (8 hits) | 10/11 | "no conduct which he might probably have to forget" (*Barchester Towers*) |
+| Anthony Trollope | *and … also that* | ×25 | 11/11 | "and she knew also that it would not come now" (*Orley Farm*) |
+| Joseph Conrad | *immobility* | almost absent (13 hits) | 10/10 | "this immobility of his surroundings seemed to him a cold rebuke" (*An Outcast of the Islands*) |
+| George Eliot | *a sense that* | ×42 | 8/8 | "with a sense that words were scantier than thoughts" (*Middlemarch*) |
+| Edgar Rice Burroughs | *the balance of* (= the rest of) | ×40 | 14/14 | "The balance of the night the apes sat huddled close to one another for warmth" (*The Beasts of Tarzan*) |
+| Edgar Rice Burroughs | `in an NOUN to VERB` (effort, attempt) | ×33 | 13/14 | "who had died in an effort to save her" (*The Mucker*) |
+| Henry James | *she presently / he presently* | ×34 / ×28 | 10/10 | "Yes," she presently said, "I think it's a great deal." (*The Golden Bowl*) |
+| P. G. Wodehouse | *it's no good* | ≥×47 | 13/14 | "It's no good your jumping on me," he added. (*The Gold Bat*) |
+| Jane Austen | *her being* (gerund with possessive) | ×25 | 7/7 | "astonishment at her being so thin and so small" (*Pride and Prejudice*) |
+| Arthur Conan Doyle | *I trust that* (92 % in dialogue) | ×24 | 11/12 | "I trust that you have had no hurt or scath?" (*The White Company*, not a Holmes book) |
+| Oscar Wilde | *tedious* | ×20 | 10/10 | "Wonder why it is one's people are always so tedious?" (*Lady Windermere's Fan*) |
+| L. Frank Baum | *"…," was the reply.* | ≥×19 | 12/14 | "It is a form of mirage," was the reply. (*The Sea Fairies*) |
 
-Robust lifts depend on book length: the ½ pseudo-count shrinks short books more, so Lovecraft's
-short stories read lower than Trollope's long novels. Don't rank authors by them. All lifts are
-against a 162-book Gutenberg background (British and American fiction and some essays by authors
-born 1740–1899), not against all of English.
+**Mid-century authors** (against the mid-century background):
 
-## What didn't work
+| author | expression | ×N | books | quote |
+|---|---|---|---|---|
+| Robert E. Howard | *bestial* | ×46 | 21/33 | "it sounded like some bestial creature speaking with human words" (*Black Hound of Death*, not a Conan story) |
+| Robert E. Howard | *grim* | ×9 | 30/33 | "set high amid the grim black crags of the fetish hills" (*The Moon of Skulls*) |
+| Philip K. Dick | *murmured.* (a sentence ending on it) | ×18 | 10/11 | "It looks real," he murmured. (*The Defenders*) |
+| Philip K. Dick | *There was silence.* | ≥×90 | 10/11 | "There was silence." (*Second Variety*) |
+| E. E. "Doc" Smith | *instantaneously* | ×53 | 17/18 | "The projection vanished instantaneously" (*The Skylark of Valeron*) |
+| Frank Herbert | sentence-initial *Presently,* | ×71 | 5/5 | "Presently, the door opened." (*Try to Remember!*) |
 
-- **The neural branch.** A RoBERTa classifier (22 authors plus background) was trained with an
-  adversary that tries to recognise the book within the author, and its attributions were meant to
-  propose new patterns.
-  - **The book adversary alone backfires.** Names and series words rise from
-    <!-- num -->27–28 %<!-- /num --> to <!-- num -->32–33 %<!-- /num --> of the top attributed words,
-    and series transfer does not improve. Inside one series, what all the books share *is* the
-    series vocabulary.
-  - **Masking plus adversary works for attribution.** With names and rare words replaced by their
-    POS tag, series transfer reaches <!-- num -->79.8 %<!-- /num --> of chunks and
-    <!-- num -->100 %<!-- /num --> of books, and leakage falls to <!-- num -->0.8 %<!-- /num -->.
-  - **But it proposes almost no new cinnamon patterns.** Of <!-- num -->880<!-- /num --> proposals,
-    <!-- num -->94<!-- /num --> pass the statistical check, and all of them are function-word
-    habits the fingerprint already ranks. Masking hides exactly the rare words cinnamon lists are
-    made of. Details in [docs/neural.md](docs/neural.md).
-- **Tom Sawyer.** Mined on the Tom Sawyer books, every method transfers badly to Twain's other books
-  (cinnamon <!-- num -->0.626<!-- /num -->, fingerprint <!-- num -->0.728<!-- /num -->, Zeta
-  <!-- num -->0.584<!-- /num -->). The series is narrated in Huck's dialect (*reckon, knowed, we
-  was*). This "series" is a register, not a topic, and nothing inside it shows that.
-- **Zane Grey.** Only <!-- num -->1<!-- /num --> of his top 20 is a habit (*halted*). The rest is
-  western landscape (*trail, tracks, ridges, horses*) and dialect (*thet, mebbe*), used in every
-  book. Book consistency cannot tell "always writes westerns" from style. A genre-matched
-  background could.
+Howard's list has no Conan vocabulary, although 11 of his 33 texts are Conan stories: *the black*,
+*bestial*, *grim*, *slew · slay*, *writhing*. Herbert's *Presently,* is ×40 against the classic
+background and ×71 against his own era: it is his, not his period's.
 
-Other known issues: elision apostrophes (*'tis*, *'im*) are read as quotation marks; a dialogue tag
-after `?"` counts as a sentence start; one habit can take several slots (Baum's dialogue tags take
-11 of 20); spelling and edition effects pass as style (Burroughs *toward*, Baum *center*); the
-75 % floor misses strong habits that skip a book or two (Wodehouse *blighter*, Lovecraft
-*eldritch*). The background also contains a few authors a user might upload (Chesterton, Bennett,
-Cather), which dilutes their habits.
+Typical lifts are not comparable across authors: they depend on book length and on the background.
+They are measured against a corpus of Gutenberg fiction of one era, not against all of English.
+
+## Limitations
+
+- **Register shifts.** Mined on the Tom Sawyer books, every method transfers badly to Twain's other
+  books (habits 0.623, Zeta 0.584 in the engine 0.2 run). Those books are narrated in Huck's
+  dialect (*reckon, knowed, we was*), so the "series" is a register, not a topic, and nothing inside
+  it shows that.
+- **Printers' spelling and punctuation.** Gutenberg texts follow their editions. Trollope's
+  *"Well;"* (11/11 books, almost absent elsewhere) may partly be his compositors'. Spelling
+  preferences (*toward*, *gray*, *center*) are often the publisher's, so they are collapsed into one
+  entry, labelled, and ranked below the first ten.
+- **Weak lists.** Some authors are close to their background. Fritz Leiber's list is all "weaker"
+  entries, and Poul Anderson has one strong entry (*tonelessly*, ×26) plus nine weaker ones. Classic
+  Kipling, Wodehouse and Twain sit at ×2–4 against the classic background, which is mostly literary
+  narration.
+- **The subject-matter classifier misfires.** It goes by a word's main WordNet sense, so homographs
+  slip through (Jacobs' *cos* is read as the lettuce), group nouns in constructions count as subject
+  (*rows of*, *band of*), and Burroughs' *beasts* and *prey* stay habits. The rare-synonym rule moves
+  some concrete words into the habits (*rill*, *hovel*, *shack*).
+- **The background era.** The classic background is mostly 19th-century narration, so later
+  writers' era words can look like habits (Lovecraft's *glimpsed*). A habit is "far more than this
+  background", not "unlike anyone else": a few background authors match some findings (Hornung's
+  *"…," said he.* rivals Doyle's). The background also contains a few authors a user might upload
+  (Chesterton, Bennett, Cather), which dilutes their habits.
+- **The 75 % floor** drops strong habits that skip a book or two (Wodehouse *blighter*, Lovecraft
+  *eldritch*, Jacobs *ses*). That is the price of the Fremen guarantee.
+- **Dialect is a character's voice.** It is kept, as one entry, because an author's rendering of
+  speech is consistent, but the speech share shows it is the characters talking.
+
+## What didn't work: the neural branch
+
+A RoBERTa classifier (22 classic authors plus background) was trained with an adversary that tries
+to recognise the book within the author, and its attributions were meant to propose new patterns.
+
+- **The book adversary alone backfires.** Names and series words rise from 27–28 % to 32–33 % of the
+  top attributed words, and series transfer does not improve. Within one series, what all its books
+  share *is* the series vocabulary.
+- **Masking plus adversary works for attribution.** With names and rare words replaced by their POS
+  tag, series transfer reaches 79.8 % of chunks and 100 % of books, and leakage falls to 0.8 %.
+- **But it proposes almost no new cinnamon expressions.** 94 of 880 proposals pass the statistical
+  check, and they are frequent function-word habits the fingerprint already ranks. Masking hides
+  exactly the rare words cinnamon lists are made of. Details: [docs/neural.md](docs/neural.md).
 
 ## Related work
 
-The idea is **Blatt's cinnamon words generalised to constructions, with a principled Fremen
+The project is **Blatt's cinnamon words generalised to constructions, with a principled Fremen
 guard**. Every ingredient exists; the combination does not seem to.
 
 - **Blatt (2017)**: ratio against COHA, with "in half the books" and "not a proper noun" rules.
   Single words; the half-the-books rule is a weak guard ([review](https://themillions.com/2017/05/mixed-methodology-on-nabokovs-favorite-word-is-mauve-by-ben-blatt.html)).
 - **Zeta and Eta** (Burrows 2007, Craig & Kinney 2009, [Du, Dudar & Schöch 2022](https://tuprints.ulb.tu-darmstadt.de/23252/)):
-  dispersion-based keyness over segments; segments are pooled across books, so a dominant series
+  dispersion-based keyness over segments. Segments are pooled across books, so a dominant series
   dominates Zeta. Used here as the main baseline.
 - **Dispersion and keyness**: Gries' DP, Egbert & Biber's text dispersion keyness, Scott's key key
   words.
@@ -239,96 +305,115 @@ guard**. Every ingredient exists; the combination does not seem to.
   regexes for *not X, but Y*, in the browser with wink. This project mines such templates
   automatically, for any construction.
 
-New here, as far as the survey found: ranking gapped and POS-abstracted templates by consistency
-across an author's books, the two-sided membership-inference objective, and series as negative
-controls. It is not a new attribution method: Zeta remains as good a detector.
+New here, as far as a literature survey found: ranking gapped and POS-abstracted templates by
+consistency across an author's books, the two-sided membership-inference objective, and series as
+negative controls. It is not a new attribution method: Zeta remains as good a detector.
 
 ## Repository
 
 | path | what |
 |---|---|
-| `engine/` | TypeScript engine: browser-safe core (`src/core`) and Node CLI (`src/cli`) |
+| `engine/` | TypeScript engine: browser-safe core (`src/core`), Node CLI (`src/cli`), WordNet class builder (`scripts/build-lexclass.py`) |
 | `site/` | static Vite + Preact site; imports `engine/src/core` directly |
-| `site/public/gallery/` | precomputed gallery for the 22 authors |
-| `corpus/` | book list, target authors, background authors and the train/test split |
+| `site/public/gallery/` | precomputed gallery for the 32 authors |
+| `corpus/` | book lists, target authors and train/test splits: classic (`books.csv`, `split.csv`), mid-century (`mid_*.csv`), extras |
 | `cinnamon/` | Python: Gutenberg download and cleaning, neural branch (`cinnamon/neural`) |
-| `scripts/` | corpus fetching, split, Kaggle staging and run helpers |
-| `kaggle/` | Kaggle kernels: `engine` (CPU runs, configs `v1`–`v6`), `neural-data`, `neural-train`, `neural-attr`, `smoke` |
+| `scripts/` | corpus building and fetching, splits, Kaggle staging and run helpers |
+| `kaggle/` | Kaggle kernels: `engine` (CPU runs, configs `v1`–`v15`, `mid1`), `neural-data`, `neural-train`, `neural-attr`, `smoke` |
 | `tests/` | Python tests; the engine's tests are in `engine/test` |
 
 ## Reproduce
 
-Requirements: Node 24 with pnpm (the site's scripts run TypeScript directly), Python 3.11+ with [uv](https://docs.astral.sh/uv/), and the
-GitHub CLI for the prebuilt model.
+Requirements: Node 24 with pnpm (the site's scripts run TypeScript directly), Python 3.11+ with
+[uv](https://docs.astral.sh/uv/), and the GitHub CLI for the prebuilt models.
 
-**Fetch the corpus.** `corpus/books.csv` and `corpus/split.csv` are committed. The texts are not:
-download and clean them into `data/` (git-ignored).
+**Fetch the corpora.** The book lists and splits are committed; the texts are not. They are
+downloaded and cleaned into the git-ignored `data/`.
 
 ```sh
 uv sync
-uv run python scripts/fetch_corpus.py          # → data/raw/<author>/<book>.txt, data/manifest.csv
-# scripts/build_book_list.py rebuilds books.csv from the Gutenberg catalog; scripts/make_split.py the split
+uv run python scripts/fetch_corpus.py          # classic → data/raw/<author>/<book>.txt, data/manifest.csv
+uv run python scripts/fetch_corpus.py --books corpus/mid_books.csv --data data/mid \
+    --cache data/cache/gutenberg --magazine --min-words 3000 --min-target-words 2500 \
+    --year-from-note --background-years 1923-1975          # mid-century → data/mid/
+# scripts/build_book_list.py and build_mid_book_list.py rebuild the lists from the Gutenberg catalog;
+# scripts/make_split.py the splits
 ```
 
-**Build the engine and the background model.**
+**Build the engine and the background models.**
 
 ```sh
 cd engine && pnpm install && pnpm test
 node scripts/bundle.mjs                        # → dist/cinnamon.mjs
 node dist/cinnamon.mjs build-background --data ../data --split ../corpus/split.csv --out bg.bin.gz
-# or take the prebuilt model the site uses:
-gh release download background-v3 --pattern background.bin.gz --output bg.bin.gz
+node dist/cinnamon.mjs build-background --data ../data/mid --split ../corpus/mid_split.csv --out bg-mid.bin.gz
+# or take the prebuilt models the site uses:
+gh release download background-v4 --pattern background.bin.gz --output bg.bin.gz
+gh release download background-mid-v1 --pattern background-mid.bin.gz --output bg-mid.bin.gz
 ```
 
-**Analyse your own texts.** Put one `.txt` file per book in a folder (at least 2 books, 3 or more
-recommended) and run:
+**Analyse your own texts.** Put one `.txt` file per book or story in a folder (at least 2, 3 or
+more recommended) and pick the background of their era:
 
 ```sh
 node dist/cinnamon.mjs analyze path/to/books/ --model bg.bin.gz --out report.json
 ```
 
-This writes `report.json` and a readable `report.md`. Use `--variant fingerprint` for the
-attribution ranking and `--topk N` for a longer list. The library API is `analyze(texts,
-background, options)` from `engine/src/core`, with `decodeModel(bytes)` for the gunzipped model.
+This writes `report.json` and a readable `report.md` with the habits, the subject matter and the
+fingerprint. `--variant fingerprint` ranks by the fingerprint, `--topk N` sets the list length, and
+`--gallery out.json --author slug` also writes the site's compact gallery format. Three short
+stories take a couple of seconds. The library API is `analyze(texts, background, options)` from
+`engine/src/core`, with `decodeModel(bytes)` for a gunzipped model.
 
 **Evaluate.**
 
 ```sh
-node dist/cinnamon.mjs eval --data ../data --split ../corpus/split.csv --model bg.bin.gz --out ev/
+node dist/cinnamon.mjs eval --data ../data --split ../corpus/split.csv --model bg.bin.gz --out ev/ \
+  --variants zeta,hybrid,cinnamon,habits,subject
+node dist/cinnamon.mjs eval --data ../data/mid --split ../corpus/mid_split.csv --model bg-mid.bin.gz \
+  --out ev-mid/ --series robert-e-howard:Conan,e-e-smith:Lensman,h-beam-piper:Terro-Human
 node dist/cinnamon.mjs eval --reports-only --data ../data --split ../corpus/split.csv \
   --model bg.bin.gz --out reports/            # per-author reports on all books, plus gallery/
 ```
 
-**Kaggle runs.** Full-size runs and the neural branch ran as Kaggle kernels. They read two private
+`hybrid` is the fingerprint; `ratio`, `blatt` and `blattW` are also available as variants.
+
+**Kaggle runs.** The full-size runs and the neural branch ran as Kaggle kernels. They read private
 datasets of the kernel owner, so set your own user name in the scripts and in
 `kaggle/*/kernel-metadata.json`. The `kaggle` CLI comes with `uv sync`.
 
 ```sh
 scripts/kaggle_upload_corpus.sh --user <you>                      # data/ → <you>/cinnamon-corpus
-scripts/kaggle_engine_dataset.sh kaggle/engine/configs/v6.json --user <you>
-scripts/kaggle_run.sh kaggle/engine runs/engine-v6                # build, eval, reports
+scripts/kaggle_upload_corpus.sh --user <you> --slug cinnamon-corpus-mid --data data/mid \
+    --books corpus/mid_books.csv --subtitle "Cleaned Project Gutenberg mid-century fiction"
+scripts/kaggle_engine_dataset.sh kaggle/engine/configs/v13.json --user <you>
+scripts/kaggle_run.sh kaggle/engine runs/engine-v13               # evals and reports, both eras
 ```
 
-The neural kernels are bundled first; the commands are in [docs/neural.md](docs/neural.md).
+`kaggle/engine/configs/mid1.json` builds the mid-century background. A config names its extra
+inputs as `{file:NAME}` (for v13: the two background models, `corpus/mid_split.csv` and the neural
+spans); stage them with `--extra FILE`. The neural kernels are bundled first; their commands are in
+[docs/neural.md](docs/neural.md).
 
 **Site.**
 
 ```sh
 cd engine && pnpm install                      # the site compiles the engine sources
 cd ../site && pnpm install
-gh release download background-v3 --pattern background.bin.gz --dir public   # model, not committed
+gh release download background-v4 --pattern background.bin.gz --dir public          # models, not committed
+gh release download background-mid-v1 --pattern background-mid.bin.gz --dir public
 pnpm dev                                       # http://localhost:5173/cinnamon-patterns/
 pnpm build                                     # → dist/
 node scripts/gallery.ts --from <dir>           # rebuild public/gallery from per-author JSON
 ```
 
-`--from` takes a folder of `<author_slug>.json` files: full engine reports or the compact gallery
-export written by `eval --reports-only`. Pushing to `main` deploys the site through
-`.github/workflows/pages.yml`, which downloads the background model from the release named in
-`BACKGROUND_TAG`. The site refuses a model built with a different tokenizer version.
+Pushing to `main` deploys the site through `.github/workflows/pages.yml`, which downloads the models
+from the releases named in `BACKGROUND_TAG` and `BACKGROUND_MID_TAG`. The site refuses a model built
+with a different tokenizer version.
 
 ## Licence
 
-Code: MIT, see [LICENSE](LICENSE). The books are public-domain texts from
-[Project Gutenberg](https://www.gutenberg.org/); they are downloaded by the script, not stored here.
-The gallery quotes short fragments from them.
+Code: MIT, see [LICENSE](LICENSE). The word classes come from WordNet 3.0, whose licence is in
+[engine/LICENSE-WORDNET](engine/LICENSE-WORDNET). The books are public-domain texts from
+[Project Gutenberg](https://www.gutenberg.org/); they are downloaded by the scripts, not stored
+here. The gallery quotes short fragments from them.
