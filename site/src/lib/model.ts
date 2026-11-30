@@ -1,0 +1,356 @@
+// Display model shared by the gallery and the in-browser analysis, plus a tolerant normaliser.
+//
+// Inputs it accepts (all optional fields are guessed defensively):
+//  - an engine `Report` (v1: `patterns` + `variant`; v2 may add more rankings),
+//  - a bundle of several reports `{ reports: { cinnamon: Report, fingerprint: Report } }`,
+//  - the compact gallery files (`rankings: { name: Pattern[] }`), both the v1 stand-in written by
+//    `scripts/gallery.ts` and the engine v2 gallery export.
+// Plain erasable TypeScript only: Node runs this file directly for the gallery scripts.
+
+export interface Fragment {
+  book: string; // book id as in `AuthorResult.books`
+  text: string;
+  highlights: [number, number][];
+}
+
+export interface FillerGroup {
+  slot: string | null;
+  items: { text: string; count: number | null }[];
+}
+
+export interface Pattern {
+  rendering: string;
+  key: string | null;
+  family: string | null;
+  lift: number | null;
+  booksWith: number | null;
+  nBooks: number | null;
+  authorPerMillion: number | null;
+  backgroundPerMillion: number | null;
+  perBook: (number | null)[] | null; // rate ratio per book, aligned with AuthorResult.books
+  fillers: FillerGroup[];
+  members: string[];
+  examples: Fragment[];
+}
+
+export interface Ranking {
+  id: string; // "cinnamon" | "fingerprint" | other engine variant
+  label: string;
+  patterns: Pattern[];
+}
+
+export interface BookInfo {
+  id: string;
+  title: string;
+  year: string | null;
+  series: string | null;
+  tokens: number | null;
+}
+
+export interface AbsentWord {
+  word: string;
+  count: number;
+  booksWith: number | null;
+}
+
+export interface AuthorResult {
+  slug: string;
+  name: string;
+  books: BookInfo[];
+  rankings: Ranking[];
+  absent: AbsentWord[];
+  engine: string | null;
+  source: string | null;
+}
+
+export type TitleMap = Record<string, { title: string; year?: string; series?: string }>;
+
+type Obj = Record<string, unknown>;
+const isObj = (x: unknown): x is Obj => typeof x === "object" && x !== null && !Array.isArray(x);
+const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : typeof x === "string" && x.trim() !== "" && Number.isFinite(+x) ? +x : null);
+const str = (x: unknown): string | null => (typeof x === "string" ? x : typeof x === "number" ? String(x) : null);
+const first = (o: Obj, ...keys: string[]): unknown => {
+  for (const k of keys) if (o[k] !== undefined && o[k] !== null) return o[k];
+  return undefined;
+};
+
+export const RANKING_LABELS: Record<string, string> = {
+  cinnamon: "Cinnamon",
+  fingerprint: "Fingerprint",
+  hybrid: "Fingerprint",
+};
+
+export const RANKING_HELP: Record<string, string> = {
+  cinnamon: "Habits a reader would notice: strong lift over general English, present in (nearly) every book.",
+  fingerprint: "What an attribution attack relies on: often frequent function words and constructions, used a little more than usual but reliably.",
+};
+
+/** Canonical ranking id: the engine's v1 "hybrid" ranking is the v2 "fingerprint". */
+export function rankingId(name: string): string {
+  return name === "hybrid" ? "fingerprint" : name;
+}
+
+const RANK_ORDER = ["cinnamon", "fingerprint"];
+
+/** Pretty title from a slug: "almayer-s-folly" → "Almayer's Folly". */
+export function titleFromSlug(slug: string): string {
+  const base = slug.includes("/") ? slug.slice(slug.lastIndexOf("/") + 1) : slug;
+  const small = new Set(["a", "an", "the", "of", "and", "in", "on", "at", "to", "for", "or", "by", "with"]);
+  return base
+    .replace(/\.txt$/i, "")
+    .replace(/-s-/g, "'s-")
+    .replace(/-s$/g, "'s")
+    .split(/[-_ ]+/)
+    .filter(Boolean)
+    .map((w, i) => (i > 0 && small.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
+function normBooks(raw: unknown, titles: TitleMap): BookInfo[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((b): BookInfo => {
+    if (typeof b === "string") return bookInfo(b, null, titles);
+    if (!isObj(b)) return bookInfo(String(b), null, titles);
+    const id = str(first(b, "id", "name", "slug", "book")) ?? "?";
+    const info = bookInfo(id, num(first(b, "tokens", "words", "exposure")), titles);
+    const t = str(b.title);
+    if (t) info.title = t;
+    info.year = str(b.year) ?? info.year;
+    info.series = str(b.series) ?? info.series;
+    return info;
+  });
+}
+
+function bookInfo(id: string, tokens: number | null, titles: TitleMap): BookInfo {
+  const t = titles[id];
+  return { id, title: t?.title ?? titleFromSlug(id), year: t?.year || null, series: t?.series || null, tokens };
+}
+
+function normFragment(f: unknown, books: BookInfo[]): Fragment | null {
+  if (typeof f === "string") return { book: "", text: f, highlights: [] };
+  if (!isObj(f)) return null;
+  const text = str(first(f, "text", "t", "fragment", "context"));
+  if (text === null) return null;
+  let book = first(f, "book", "b", "doc", "source");
+  if (typeof book === "number" && books[book]) book = books[book].id;
+  const hl = first(f, "highlights", "h", "hl", "spans", "match");
+  const highlights: [number, number][] = [];
+  if (Array.isArray(hl)) {
+    if (hl.length === 2 && typeof hl[0] === "number" && typeof hl[1] === "number") highlights.push([hl[0], hl[1]]);
+    else for (const r of hl) if (Array.isArray(r) && r.length >= 2) highlights.push([+r[0], +r[1]]);
+      else if (isObj(r)) { const a = num(first(r, "start", "s", "from")), b = num(first(r, "end", "e", "to")); if (a !== null && b !== null) highlights.push([a, b]); }
+  }
+  return { book: str(book) ?? "", text, highlights: highlights.filter(([a, b]) => a >= 0 && b > a && a <= text.length) };
+}
+
+function normFillerItems(x: unknown): { text: string; count: number | null }[] {
+  if (!Array.isArray(x)) {
+    if (isObj(x) && !Array.isArray(x)) {
+      // {"very": 12, "most": 7}
+      const vals = Object.values(x);
+      if (vals.length && vals.every((v) => typeof v === "number")) return Object.entries(x).map(([k, v]) => ({ text: k, count: v as number }));
+    }
+    return [];
+  }
+  const out: { text: string; count: number | null }[] = [];
+  for (const it of x) {
+    if (typeof it === "string") out.push({ text: it, count: null });
+    else if (Array.isArray(it) && it.length) out.push({ text: String(it[0]), count: num(it[1]) });
+    else if (isObj(it)) {
+      const t = str(first(it, "text", "word", "form", "filler", "value", "w", "f"));
+      if (t !== null) out.push({ text: t, count: num(first(it, "count", "n", "c", "freq")) });
+    }
+  }
+  return out;
+}
+
+function normFillers(x: unknown): FillerGroup[] {
+  if (x === undefined || x === null) return [];
+  if (Array.isArray(x)) {
+    // array of groups ({slot, values}) or a flat list of fillers
+    if (x.length && x.every((g) => isObj(g) && Array.isArray(first(g, "values", "items", "top", "fillers")))) {
+      return x.map((g) => {
+        const o = g as Obj;
+        return { slot: str(first(o, "slot", "name", "tag", "pos")), items: normFillerItems(first(o, "values", "items", "top", "fillers")) };
+      }).filter((g) => g.items.length);
+    }
+    // array of arrays of fillers (one per slot)
+    if (x.length && x.every((g) => Array.isArray(g) && g.length && typeof g[0] !== "string" && (Array.isArray(g[0]) || isObj(g[0])))) {
+      return x.map((g) => ({ slot: null, items: normFillerItems(g) })).filter((g) => g.items.length);
+    }
+    const items = normFillerItems(x);
+    return items.length ? [{ slot: null, items }] : [];
+  }
+  if (isObj(x)) {
+    const flat = normFillerItems(x);
+    if (flat.length) return [{ slot: null, items: flat }];
+    return Object.entries(x).map(([slot, v]) => ({ slot, items: normFillerItems(v) })).filter((g) => g.items.length);
+  }
+  return [];
+}
+
+function normCoverage(p: Obj): [number | null, number | null] {
+  let w = num(first(p, "booksWith", "books_with", "nBooksWith"));
+  let n = num(first(p, "nBooks", "n_books", "booksTotal"));
+  const cov = first(p, "coverage", "books", "inBooks");
+  if ((w === null || n === null) && cov !== undefined) {
+    if (typeof cov === "string" && /^\d+\s*\/\s*\d+$/.test(cov)) {
+      const [a, b] = cov.split("/").map((s) => +s.trim());
+      w ??= a; n ??= b;
+    } else if (Array.isArray(cov) && cov.length === 2 && typeof cov[0] === "number") {
+      w ??= cov[0] as number; n ??= cov[1] as number;
+    } else if (isObj(cov)) {
+      w ??= num(first(cov, "with", "books", "n")); n ??= num(first(cov, "of", "total", "of_books"));
+    }
+  }
+  return [w, n];
+}
+
+/** Readable rendering of an engine key when no rendering is given ("A:not ADJ , but ADJ"). */
+export function renderKeyLite(key: string): string {
+  const fam = key.slice(0, 1);
+  const body = key.length > 2 && key[1] === ":" ? key.slice(2) : key;
+  if (fam === "S" && body.startsWith("len:")) return "sentence of " + body.slice(4) + " words";
+  let out = "";
+  for (const t0 of body.split(" ")) {
+    const t = t0 === "<s>" ? "[sentence start]" : t0;
+    if (out === "") out = t;
+    else if (/^[.,;:!?)\]]$|^\.\.\.$|^'s$|^n't$|^'(re|ve|ll|d|m)$/.test(t)) out += t;
+    else out += " " + t;
+  }
+  return out;
+}
+
+export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number | null): Pattern | null {
+  if (typeof p === "string") p = { rendering: p };
+  if (!isObj(p)) return null;
+  const key = str(first(p, "key", "id", "pattern"));
+  const rendering = str(first(p, "rendering", "render", "display", "label", "text")) ?? (key ? renderKeyLite(key) : null);
+  if (!rendering) return null;
+  const [booksWith, nBooks] = normCoverage(p);
+  const exRaw = first(p, "examples", "fragments", "ex", "contexts");
+  const examples = Array.isArray(exRaw) ? exRaw.map((f) => normFragment(f, books)).filter((f): f is Fragment => f !== null) : [];
+  const membersRaw = first(p, "members", "covers", "variants");
+  const members = Array.isArray(membersRaw)
+    ? membersRaw.map((m) => (typeof m === "string" ? m : isObj(m) ? str(first(m, "rendering", "key", "text")) : null)).filter((m): m is string => !!m)
+    : [];
+  let perBook: (number | null)[] | null = null;
+  const pb = first(p, "perBookRatio", "perBook", "bookRatios");
+  if (Array.isArray(pb) && pb.length) {
+    if (pb.every((v) => typeof v === "number" || v === null)) perBook = pb as (number | null)[];
+    else if (pb.every(isObj)) {
+      // engine Report: [{book, count, perMillion, ratio}] in book order
+      const byId = new Map(pb.map((o) => [str((o as Obj).book), num((o as Obj).ratio)]));
+      perBook = books.length ? books.map((b) => byId.get(b.id) ?? null) : pb.map((o) => num((o as Obj).ratio));
+    }
+  }
+  let family = str(first(p, "family", "fam"));
+  if (!family && key && key[1] === ":") family = key[0];
+  return {
+    rendering,
+    key,
+    family,
+    lift: num(first(p, "lift", "ratio", "robustLift", "x")),
+    booksWith,
+    nBooks: nBooks ?? nBooksDefault,
+    authorPerMillion: num(first(p, "authorPerMillion", "perMillion", "authorPm")),
+    backgroundPerMillion: num(first(p, "backgroundPerMillion", "bgPerMillion", "backgroundPm")),
+    perBook,
+    fillers: normFillers(first(p, "fillers", "slotFillers", "slots")),
+    members,
+    examples,
+  };
+}
+
+function patternList(x: unknown): unknown[] | null {
+  if (Array.isArray(x)) return x;
+  if (isObj(x)) {
+    const p = first(x, "patterns", "items", "list", "top");
+    if (Array.isArray(p)) return p;
+  }
+  return null;
+}
+
+/** Collect named pattern lists from any of the supported shapes. */
+function collectRankings(o: Obj): { id: string; list: unknown[] }[] {
+  const out: { id: string; list: unknown[] }[] = [];
+  const push = (name: string, x: unknown) => {
+    const list = patternList(x);
+    if (list && !out.some((r) => r.id === rankingId(name))) out.push({ id: rankingId(name), list });
+  };
+  const rk = first(o, "rankings", "lists", "variants");
+  if (isObj(rk)) for (const [k, v] of Object.entries(rk)) push(k, v);
+  else if (Array.isArray(rk)) for (const r of rk) if (isObj(r)) push(str(first(r, "id", "name", "variant", "ranking")) ?? "ranking", r);
+  const reps = o.reports;
+  if (isObj(reps)) for (const [k, v] of Object.entries(reps)) push(k, v);
+  for (const k of ["cinnamon", "fingerprint", "hybrid"]) if (o[k] !== undefined) push(k, o[k]);
+  if (Array.isArray(o.patterns)) push(str(o.variant) ?? str(o.ranking) ?? "fingerprint", o.patterns);
+  out.sort((a, b) => {
+    const ia = RANK_ORDER.indexOf(a.id), ib = RANK_ORDER.indexOf(b.id);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  return out;
+}
+
+/** Find the books array in a report-like object (or inside its first nested report). */
+function findBooks(o: Obj): unknown {
+  if (Array.isArray(o.books)) return o.books;
+  const reps = o.reports;
+  if (isObj(reps)) for (const v of Object.values(reps)) if (isObj(v) && Array.isArray(v.books)) return v.books;
+  return undefined;
+}
+
+export function normalizeResult(raw: unknown, opts: { slug?: string; name?: string; titles?: TitleMap } = {}): AuthorResult {
+  if (!isObj(raw)) throw new Error("not a report object");
+  const titles = opts.titles ?? {};
+  const books = normBooks(findBooks(raw), titles);
+  const nBooksDefault = num(first(raw, "nBooks", "n_books")) ?? (books.length || null);
+  const rankings: Ranking[] = collectRankings(raw).map(({ id, list }) => ({
+    id,
+    label: RANKING_LABELS[id] ?? id,
+    patterns: list.map((p) => normPattern(p, books, nBooksDefault)).filter((p): p is Pattern => p !== null),
+  })).filter((r) => r.patterns.length);
+  let absentRaw = first(raw, "absent", "unattested", "absentWords");
+  if (absentRaw === undefined && isObj(raw.reports)) {
+    for (const v of Object.values(raw.reports)) if (isObj(v) && Array.isArray(v.unattested)) { absentRaw = v.unattested; break; }
+  }
+  const absent: AbsentWord[] = Array.isArray(absentRaw)
+    ? absentRaw.map((a): AbsentWord | null => {
+        if (typeof a === "string") return { word: a, count: 0, booksWith: null };
+        if (!isObj(a)) return null;
+        const w = str(first(a, "word", "text", "w"));
+        return w ? { word: w, count: num(first(a, "count", "n")) ?? 0, booksWith: num(first(a, "booksWith", "books")) } : null;
+      }).filter((a): a is AbsentWord => a !== null)
+    : [];
+  const slug = opts.slug ?? str(first(raw, "slug", "author_slug", "authorSlug")) ?? "";
+  return {
+    slug,
+    name: opts.name ?? str(first(raw, "name", "author", "authorName")) ?? (slug ? titleFromSlug(slug) : "Your texts"),
+    books,
+    rankings,
+    absent,
+    engine: str(raw.engine),
+    source: str(first(raw, "source", "format")),
+  };
+}
+
+/** Title for a book id, falling back to a prettified slug. */
+export function bookTitle(r: AuthorResult, id: string): string {
+  return r.books.find((b) => b.id === id)?.title ?? titleFromSlug(id);
+}
+
+export function formatLift(x: number | null): string {
+  if (x === null) return "";
+  if (x >= 100) return "×" + Math.round(x);
+  if (x >= 10) return "×" + x.toFixed(0);
+  return "×" + x.toFixed(1);
+}
+
+/** The three patterns shown on a gallery card. */
+export function previewPatterns(r: AuthorResult, k = 3): Pattern[] {
+  const cin = r.rankings.find((x) => x.id === "cinnamon");
+  if (cin) return cin.patterns.slice(0, k);
+  const all = r.rankings[0]?.patterns ?? [];
+  const full = all.filter((p) => p.booksWith !== null && p.nBooks !== null && p.booksWith >= p.nBooks && p.lift !== null);
+  return (full.length >= k ? full : all).slice().sort((a, b) => (b.lift ?? 0) - (a.lift ?? 0)).slice(0, k);
+}
