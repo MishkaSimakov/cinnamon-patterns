@@ -16,6 +16,7 @@ export const VARIANTS = [
   "chunkauc", // soft-min over books of the chunk-level attack AUC
   "mia", // chunk soft-min AUC − λ·within-author discriminability, gated by a book-level bound
   "miab", // book soft-min percentile − λ·within-author discriminability + β·tanh(margin)
+  "hybrid", // two bands interleaved: frequent patterns by mia, rare ones by miab
 ] as const;
 export type Variant = (typeof VARIANTS)[number];
 
@@ -30,7 +31,7 @@ export interface ScoreParams {
 }
 
 export const DEFAULT_SCORE_PARAMS: ScoreParams = {
-  z: 1.645, tau: 0.05, lambda: 0.5, blattMinRate: 1e-5, blattMinBgRate: 1e-6, miaGate: "margin", beta: 0.05,
+  z: 1.645, tau: 0.05, lambda: 0.5, blattMinRate: 1e-5, blattMinBgRate: 1e-6, miaGate: "none", beta: 0.05,
 };
 
 export interface BookInput {
@@ -175,6 +176,7 @@ export interface AllScores {
   chunkauc: number;
   mia: number;
   miab: number;
+  hybrid: number;
   // diagnostics
   minBookAuc: number;
   kw: number;

@@ -195,7 +195,7 @@ export async function evalCmd(args: ReturnType<typeof parseArgs>): Promise<void>
 function writeReports(args: ReturnType<typeof parseArgs>, authors: string[], docs: Doc[], docIdx: (p: (r: BookRow) => boolean) => number[], rowOf: BookRow[], model: BackgroundModel, opts: Partial<AnalyzeOptions>, out: string) {
   const rdir = join(out, "reports");
   mkdirSync(rdir, { recursive: true });
-  const variant = (args.variant ?? "mia") as Variant;
+  const variant = (args.variant ?? "hybrid") as Variant;
   for (const a of authors) {
     const ids = docIdx((r) => r.author === a);
     const t = performance.now();

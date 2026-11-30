@@ -73,7 +73,7 @@ describe("synthetic injection", () => {
     expect(s.keys.some((k) => k.includes("bye"))).toBe(true);
   });
 
-  for (const v of ["mia", "lcb", "bookauc", "chunkauc"] as Variant[]) {
+  for (const v of ["mia", "miab", "hybrid", "margin", "lcb", "bookauc", "chunkauc"] as Variant[]) {
     it(`${v}: the all-books template ranks first, the one-book template stays out of the top 10`, () => {
       const top = s.cluster(v, 10).map((c) => [c.rep, ...c.members].map((m) => s.keys[m]));
       expect(top[0].some((k) => k.includes("bye"))).toBe(true);

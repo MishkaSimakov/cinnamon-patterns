@@ -37,10 +37,11 @@ export interface AnalyzeOptions {
   minLift: number; // a pattern must beat each sub-pattern's rate ratio by this factor
   subsumeRatio: number; // literal words/phrases at least this distinctive absorb their extensions
   families: string; // pattern families allowed in rankings (subset of "WLAGS")
+  bandRate: number; // background rate (per token) separating frequent from rare patterns
 }
 
 export const DEFAULT_OPTIONS: AnalyzeOptions = {
-  variant: "mia",
+  variant: "hybrid",
   topK: 50,
   minCount: 5,
   minBooks: 2,
@@ -59,6 +60,7 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   minLift: 1.25,
   subsumeRatio: 2,
   families: "WLAGS",
+  bandRate: 1e-4,
 };
 
 export interface Occurrences {
@@ -351,6 +353,7 @@ export class Session {
       const gate = p.miaGate === "none" ? 1 : p.miaGate === "lcb" ? this.scores.lcb[s] : this.scores.margin[s];
       this.scores.mia[s] = miaScore(r.chunkauc, r.kw, gate, p);
       this.scores.miab[s] = miabScore(this.scores.bookauc[s], r.kw, this.scores.margin[s], p);
+      this.scores.hybrid[s] = this.isFrequent(s) ? this.scores.mia[s] : this.scores.miab[s];
       this.diag!.minBookAuc[s] = r.minBookAuc;
       this.diag!.kw[s] = r.kw;
       this.perBookAuc[s] = r.perBook;
@@ -359,6 +362,7 @@ export class Session {
 
   /** Pool slots ranked by a variant (finite scores only), ties broken by LCB. */
   rank(variant: Variant): number[] {
+    if (variant === "hybrid") return this.rankHybrid();
     const sc = this.scores[variant];
     const lcb = this.scores.lcb;
     const idx: number[] = [];
@@ -374,6 +378,26 @@ export class Session {
     }
     idx.sort((a, b) => sc[b] - sc[a] || lcb[b] - lcb[a]);
     return idx;
+  }
+
+  /** Background rate band of a pool slot: frequent patterns can be attacked in a chunk. */
+  isFrequent(s: number): boolean {
+    return this.bg.C[this.pool[s]] / this.bg.header.nTokens >= this.opts.bandRate;
+  }
+
+  /**
+   * Hybrid ranking: frequent patterns (background rate ≥ bandRate) ranked by the chunk-level
+   * MIA score, rare ones by the book-level miab score, interleaved one by one.
+   */
+  private rankHybrid(): number[] {
+    const f = this.rank("mia").filter((s) => this.isFrequent(s));
+    const r = this.rank("miab").filter((s) => !this.isFrequent(s));
+    const out: number[] = [];
+    for (let i = 0; i < Math.max(f.length, r.length); i++) {
+      if (i < f.length) out.push(f[i]);
+      if (i < r.length) out.push(r[i]);
+    }
+    return out;
   }
 
   // ---- pass 3: occurrences of selected patterns ----------------------------------------------

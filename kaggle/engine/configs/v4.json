@@ -1,0 +1,8 @@
+{
+  "note": "v4 (final defaults): hybrid two-band ranking, ungated mia; all variants; reports with the default",
+  "steps": [
+    {"name": "build", "args": ["build-background", "--data", "{data}", "--split", "{split}", "--out", "{out}/background.bin.gz", "--cache", "{tmp}/tok"]},
+    {"name": "eval-main", "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-main", "--validate", "5000"]},
+    {"name": "reports-hybrid", "required": false, "args": ["evaluate", "--reports-only", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/reports-hybrid", "--variant", "hybrid"]}
+  ]
+}

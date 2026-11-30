@@ -73,7 +73,7 @@ async function analyzeCmd(args: ReturnType<typeof parseArgs>) {
   const t0 = performance.now();
   const docs = await tokenizeFiles(jobs, args.cache ? String(args.cache) : undefined, args.workers ? Number(args.workers) : undefined);
   const tTok = performance.now() - t0;
-  const variant = (args.variant ?? "mia") as Variant;
+  const variant = (args.variant ?? "hybrid") as Variant;
   if (!VARIANTS.includes(variant)) throw new Error(`unknown variant ${variant}`);
   const opts = args.options ? JSON.parse(String(args.options)) : {};
   const session = mineDocs(docs, model, { variant, topK: Number(args.topk ?? 50), ...opts });
@@ -99,7 +99,7 @@ async function main() {
   }
   console.log(`usage:
   cinnamon build-background --data <dir> --split <split.csv> --out model.bin.gz [--cache dir] [--limit n]
-  cinnamon analyze <dir-or-files...> --model model.bin.gz --out report.json [--variant mia] [--topk 50]
+  cinnamon analyze <dir-or-files...> --model model.bin.gz --out report.json [--variant hybrid] [--topk 50]
   cinnamon eval --data <dir> --split <split.csv> --model model.bin.gz --out <dir> [--authors a,b] [--reports]`);
 }
 
