@@ -4,6 +4,7 @@ import { FAMILY_NAMES, renderKey, specA, specB, specFamily, FAM_G } from "./latt
 import type { CinnamonCluster, Session } from "./mine.js";
 import { fillersOf, type Fillers, highlightRanges, type TOcc } from "./extend.js";
 import { speechShare } from "./group.js";
+import { typicalLift } from "./cinnamon.js";
 import { VARIANTS, type Variant } from "./scoring.js";
 import { F_BOUND, type Doc } from "./tokenize.js";
 import { symbols } from "./symbols.js";
@@ -80,15 +81,7 @@ export interface Report {
 
 const ENGINE = "cinnamon-engine 0.3";
 
-/** Median over books of the per-book rate / central background rate (the display "×N"). */
-export function typicalLift(counts: ArrayLike<number>, E: ArrayLike<number>, bgCount: number, N: number): number {
-  const mu = (bgCount + 0.5) / N;
-  const r: number[] = [];
-  for (let b = 0; b < counts.length; b++) r.push(counts[b] / E[b] / mu);
-  r.sort((a, b) => a - b);
-  const n = r.length;
-  return n % 2 ? r[(n - 1) / 2] : (r[n / 2 - 1] + r[n / 2]) / 2;
-}
+
 
 export function buildReport(session: Session, variant: Variant = session.opts.variant, k = session.opts.topK): Report {
   const t0 = performance.now();

@@ -86,3 +86,13 @@ export function chunkPresence(y: ArrayLike<number>, chunkDoc: ArrayLike<number>,
   }
   return { presence, expected };
 }
+
+/** Median over books of the per-book rate / central background rate (the display "×N"). */
+export function typicalLift(counts: ArrayLike<number>, E: ArrayLike<number>, bgCount: number, N: number): number {
+  const mu = (bgCount + 0.5) / N;
+  const r: number[] = [];
+  for (let b = 0; b < counts.length; b++) r.push(counts[b] / E[b] / mu);
+  r.sort((a, b) => a - b);
+  const n = r.length;
+  return n % 2 ? r[(n - 1) / 2] : (r[n / 2 - 1] + r[n / 2]) / 2;
+}

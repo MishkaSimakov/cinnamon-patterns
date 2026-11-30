@@ -13,7 +13,7 @@ import { type Doc, F_ALPHA, F_BOUND, F_CAPMID, F_FUNC, F_PROPN, POS_CODE, tokeni
 
 const POS_NOUN = POS_CODE.NOUN;
 import { type GroupItem, groupItems, nearOverlap, speechShare } from "./group.js";
-import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, DEFAULT_CINNAMON, topicPenalty } from "./cinnamon.js";
+import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, DEFAULT_CINNAMON, topicPenalty, typicalLift } from "./cinnamon.js";
 import {
   type ExtendContext, extendTemplate, slotPosition, type Template, type TemplateStats, templateKey, templateOf, templateOverlap,
   type TOcc, toTOcc,
@@ -52,6 +52,7 @@ export interface AnalyzeOptions {
   fingerprintK: number; // fingerprint (hybrid) patterns added to a cinnamon report
   punctMinBgRate: number; // punctuation-only patterns need this background rate (per token) to be cinnamon
   displayMinLift: number; // cinnamon display floor on the robust lift
+  displayMinTypical: number; // cinnamon display floor on the typical-book lift
   dialectSpeech: number; // share of matches inside quoted speech for a dialect form
   dialectBgRate: number; // a word rarer than this in the background (per token) is non-standard
   /** progress callback: stage name and fraction done in [0, 1] (browser workers) */
@@ -84,7 +85,8 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   extendMaxLen: 8,
   fingerprintK: 20,
   punctMinBgRate: 5e-5,
-  displayMinLift: 3,
+  displayMinLift: 2,
+  displayMinTypical: 4,
   dialectSpeech: 0.9,
   dialectBgRate: 5e-6,
 };
@@ -196,7 +198,7 @@ export class Session {
     this.time("count", () => this.countPass());
     this.time("prefilter", () => this.prefilterAndPool());
     this.time("chunks", () => this.chunkPass());
-    this.time("score", () => this.scoreChunks());
+    this.time("score", () => { this.scoreChunks(); this.inheritTopic(); });
     return this;
   }
 
@@ -461,6 +463,27 @@ export class Session {
     }
   }
 
+  /**
+   * Phrases inherit the topic penalty of their noun words ("trail." and "tracks of" are as
+   * topical as "trail" and "tracks"): topic = max(own, noun sub-words in the pool).
+   */
+  inheritTopic(): void {
+    const P = this.pool.length;
+    const own = Float64Array.from(this.topic);
+    for (let s = 0; s < P; s++) {
+      const fam = this.keys[s][0];
+      if (fam === "W" || fam === "S") continue;
+      let t = own[s];
+      for (const i of this.subPatterns(this.pool[s])) {
+        const q = this.poolOf[i];
+        if (q < 0 || this.keys[q][0] !== "W" || !this.nounOnly(i)) continue;
+        t = Math.max(t, own[q]);
+      }
+      if (t > own[s] && Number.isFinite(this.scores.cinnamon[s])) this.scores.cinnamon[s] -= t - own[s];
+      this.topic[s] = t;
+    }
+  }
+
   /** Pool slots ranked by a variant (finite scores only), ties broken by LCB. */
   rank(variant: Variant): number[] {
     if (variant === "hybrid" || variant === "fingerprint") return this.rankHybrid();
@@ -667,6 +690,8 @@ export class Session {
       } else {
         const seed: Template = { slots, occ: hOcc };
         const e = extendTemplate(ctx, seed, seedBg);
+        const inherited = this.topic[h];
+        if (e.st.topic < inherited) { e.st.cin -= inherited - e.st.topic; e.st.topic = inherited; }
         const key = e.steps.length ? templateKey(e.t.slots) : this.keys[h];
         res = { cluster: c, template: e.t, stats: e.st, steps: e.steps, key, occ: e.t.occ, score: e.st.cin, speechShare: 0, variants: [], dialect: false };
       }
@@ -710,9 +735,15 @@ export class Session {
       out.push(merged);
     }
     out.sort((a, b) => b.score - a.score);
-    // display floor: the habit must hold at ≥ displayMinLift in ~80 % of the books
+    // display floor: ×displayMinTypical in a typical book and ×displayMinLift in ~80 % of the books
     const floor = Math.log(this.opts.displayMinLift);
-    const kept = out.filter((c) => (c.stats ? c.stats.robust : this.cinRobust[c.cluster.head]) >= floor);
+    const N = this.bg.header.nTokens;
+    const kept = out.filter((c) => {
+      const robust = c.stats ? c.stats.robust : this.cinRobust[c.cluster.head];
+      const i = this.pool[c.cluster.head];
+      const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N) : typicalLift(this.bookCounts(c.cluster.head), this.E, this.bg.C[i], N);
+      return robust >= floor && typ >= this.opts.displayMinTypical;
+    });
     this.lastCinnamon = kept.slice(0, k);
     this.progress("report", 0.7);
     return this.lastCinnamon;
@@ -728,7 +759,8 @@ export class Session {
       if (s.k !== "lit") continue;
       const w = symbols.str[s.sym];
       if (!/\p{L}/u.test(w)) continue;
-      if (w.includes("'") && !/^[a-z]+'(s|t|ll|re|ve|d|m)$/.test(w) && w !== "n't") return true;
+      // elided forms are dialect; standard clitics ('s, 've, n't …) are not
+      if (w.includes("'") && !/^[a-z]*'(s|t|ll|re|ve|d|m)$/.test(w) && w !== "n't") return true;
       const p = slotPosition(t.slots, o, i);
       if (p < 0) continue;
       let c = -1;
