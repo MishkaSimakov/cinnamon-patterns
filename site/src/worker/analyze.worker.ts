@@ -9,7 +9,8 @@ import type { FromWorker, Stage, ToWorker } from "./protocol.ts";
 // Throughput measured in headless Chromium (see site-notes); used only to animate the bar while
 // a blocking engine call runs.
 const MINE_MS_PER_MTOKEN = 9300;
-const REPORT_MS_PER_MTOKEN = 2500;
+// engine 0.1: one lattice report; engine 0.2: cinnamon report with template extension + fingerprint
+const REPORT_MS_PER_MTOKEN = (VARIANTS as readonly string[]).includes("cinnamon") ? 6600 : 2500;
 
 let model: BackgroundModel | null = null;
 let modelLoading: Promise<BackgroundModel> | null = null;

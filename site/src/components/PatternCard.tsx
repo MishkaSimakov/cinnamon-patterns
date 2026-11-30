@@ -8,7 +8,7 @@ const FAMILY: Record<string, string> = {
   A: "construction",
   G: "gapped template",
   S: "sentence length",
-  T: "slot template",
+  X: "extended template",
 };
 
 export function familyLabel(f: string | null): string {

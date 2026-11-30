@@ -59,7 +59,10 @@ export function How() {
       </table>
       <p>
         Overlapping patterns are grouped under their most general distinctive part: Doyle's <em>upon</em> also covers
-        <em> of <abbr class="chip chip-tag">noun</abbr> upon</em>, which is listed under it as “also covers”.
+        <em> of <abbr class="chip chip-tag">noun</abbr> upon</em>, which is listed under it as “also covers”. In the cinnamon ranking a pattern is also grown by neighbouring words as
+        long as it stays in enough books and its score does not drop, so <em>him … as though</em> surfaces as <em>him, as though he
+        were</em>; the words that fill its word-class slots are listed with it. When a grown pattern is longer than anything the
+        background model counts, its background count is only bounded, and its lift is shown as a lower bound (≥).
       </p>
 
       <h2>Two rankings</h2>
