@@ -348,7 +348,8 @@ export class Session {
       );
       this.scores.zeta[s] = r.zeta;
       this.scores.chunkauc[s] = r.chunkauc;
-      this.scores.mia[s] = miaScore(r.chunkauc, r.kw, this.scores.lcb[s], p);
+      const gate = p.miaGate === "none" ? 1 : p.miaGate === "lcb" ? this.scores.lcb[s] : this.scores.margin[s];
+      this.scores.mia[s] = miaScore(r.chunkauc, r.kw, gate, p);
       this.diag!.minBookAuc[s] = r.minBookAuc;
       this.diag!.kw[s] = r.kw;
       this.perBookAuc[s] = r.perBook;

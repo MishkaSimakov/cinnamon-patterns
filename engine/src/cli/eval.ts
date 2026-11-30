@@ -19,7 +19,8 @@ export const SERIES_RUNS: { author: string; series: string }[] = [
   { author: "mark-twain", series: "Tom Sawyer" },
 ];
 
-const EVAL_CHUNK = 5000;
+/** Evaluation chunk sizes (tokens) and their metric-name suffixes. */
+const EVAL_CHUNKS: [number, string][] = [[5000, ""], [1000, "1k"]];
 
 interface RunList {
   id: string;
@@ -119,19 +120,22 @@ export async function evalCmd(args: ReturnType<typeof parseArgs>): Promise<void>
   for (const r of runs) for (const i of r.bgIdx) if (!union.has(i)) union.set(i, union.size);
   const U = union.size;
   const evalList = [...evalDocIds].sort((a, b) => a - b);
-  const counted = countUnion(evalList.map((i) => docs[i]), model, union, EVAL_CHUNK);
+  const countedBy = EVAL_CHUNKS.map(([L]) => countUnion(evalList.map((i) => docs[i]), model, union, L));
+  const counted = countedBy[0];
   const posOfDoc = new Map<number, number>();
   evalList.forEach((d, j) => posOfDoc.set(d, j));
   log(`counted ${U} patterns on ${evalList.length} eval docs`);
 
   // ---- AUCs ----
   const N = model.header.nTokens;
-  const scoreDoc = (j: number, list: number[], method: "nbz" | "meanlog", chunk = -1) => {
+  const scoreDoc = (j: number, list: number[], method: "nbz" | "meanlog", chunk = -1, ci = 0) => {
     let s = 0;
+    const cc = countedBy[ci];
+    const L = EVAL_CHUNKS[ci][0];
     for (const i of list) {
       const u = union.get(i)!;
-      const x = chunk < 0 ? counted.doc[u * evalList.length + j] : counted.chunk[u * counted.nChunks + chunk];
-      const E = chunk < 0 ? docs[evalList[j]].exposure : EVAL_CHUNK;
+      const x = chunk < 0 ? counted.doc[u * evalList.length + j] : cc.chunk[u * cc.nChunks + chunk];
+      const E = chunk < 0 ? docs[evalList[j]].exposure : L;
       const m = (model.C[i] / N) * E;
       if (method === "nbz") {
         const kb = model.kb(i);
@@ -145,8 +149,6 @@ export async function evalCmd(args: ReturnType<typeof parseArgs>): Promise<void>
   for (const r of runs) {
     const pos = r.positives.map((d) => posOfDoc.get(d)!);
     const neg = negIds.filter((d) => rowOf[d].author !== r.author).map((d) => posOfDoc.get(d)!);
-    const posChunks = pos.flatMap((j) => range(counted.chunkStart[j], counted.chunkStart[j + 1]));
-    const negChunks = neg.flatMap((j) => range(counted.chunkStart[j], counted.chunkStart[j + 1]));
     const res: Record<string, unknown> = { id: r.id, kind: r.kind, author: r.author, variant: r.variant, leakage: r.leakage, top10: r.keys.slice(0, 10).map(renderKey) };
     for (const K of Ks) {
       const list = r.bgIdx.slice(0, K);
@@ -155,16 +157,21 @@ export async function evalCmd(args: ReturnType<typeof parseArgs>): Promise<void>
         const ps = pos.map((j) => scoreDoc(j, list, method));
         const ns = neg.map((j) => scoreDoc(j, list, method));
         res[`book_${method}_${K}`] = round4(auc(ps, ns));
-        const pc = posChunks.map((c) => scoreDoc(counted.chunkDoc[c], list, method, c));
-        const nc = negChunks.map((c) => scoreDoc(counted.chunkDoc[c], list, method, c));
-        res[`chunk_${method}_${K}`] = round4(auc(pc, nc));
-        // worst positive book: chunk AUC of its chunks vs all negative chunks
-        let worst = 1;
-        for (const j of pos) {
-          const cs = range(counted.chunkStart[j], counted.chunkStart[j + 1]).map((c) => scoreDoc(j, list, method, c));
-          if (cs.length) worst = Math.min(worst, auc(cs, nc));
-        }
-        res[`worstbook_${method}_${K}`] = round4(worst);
+        EVAL_CHUNKS.forEach(([, suf], ci) => {
+          if (method === "meanlog" && ci > 0) return;
+          const cc = countedBy[ci];
+          const chunksOf = (j: number) => range(cc.chunkStart[j], cc.chunkStart[j + 1]);
+          const pc = pos.flatMap(chunksOf).map((c) => scoreDoc(cc.chunkDoc[c], list, method, c, ci));
+          const nc = neg.flatMap(chunksOf).map((c) => scoreDoc(cc.chunkDoc[c], list, method, c, ci));
+          res[`chunk${suf}_${method}_${K}`] = round4(auc(pc, nc));
+          // worst positive book: AUC of its chunks vs all negative chunks
+          let worst = 1;
+          for (const j of pos) {
+            const cs = chunksOf(j).map((c) => scoreDoc(j, list, method, c, ci));
+            if (cs.length) worst = Math.min(worst, auc(cs, nc));
+          }
+          res[`worst${suf ? suf : "book"}_${method}_${K}`] = round4(worst);
+        });
       }
     }
     results.push(res);
@@ -280,7 +287,7 @@ export function countUnion(docs: Doc[], model: BackgroundModel, union: Map<numbe
 function summarize(results: Record<string, unknown>[], variants: Variant[], Ks: number[]): string {
   const lines: string[] = [];
   const K = Ks.includes(30) ? 30 : Ks[0];
-  const metrics = [`book_nbz_${K}`, `chunk_nbz_${K}`, `worstbook_nbz_${K}`, `book_meanlog_${K}`, `chunk_meanlog_${K}`];
+  const metrics = [`book_nbz_${K}`, `chunk_nbz_${K}`, `worstbook_nbz_${K}`, `chunk1k_nbz_${K}`, `worst1k_nbz_${K}`, `chunk_meanlog_${K}`];
   for (const kind of ["heldout", "series"]) {
     const rs = results.filter((r) => r.kind === kind);
     if (!rs.length) continue;
@@ -295,17 +302,17 @@ function summarize(results: Record<string, unknown>[], variants: Variant[], Ks: 
     }
     lines.push("");
     for (const Kx of Ks) {
-      lines.push(`chunk_nbz AUC by K=${Kx}: ` + variants.map((v) => `${v} ${mean(rs.filter((r) => r.variant === v).map((r) => (r[`chunk_nbz_${Kx}`] as number) ?? NaN)).toFixed(3)}`).join(", "));
+      lines.push(`chunk1k_nbz AUC by K=${Kx}: ` + variants.map((v) => `${v} ${mean(rs.filter((r) => r.variant === v).map((r) => (r[`chunk1k_nbz_${Kx}`] as number) ?? NaN)).toFixed(3)}`).join(", "));
     }
     lines.push("");
     // per-author table for chunk AUC
     const authors = [...new Set(rs.map((r) => (r.id as string).split("/")[1]))];
-    lines.push(`### per run: chunk_nbz_${K} / book_nbz_${K}`, "");
+    lines.push(`### per run: chunk1k_nbz_${K} / worst1k_nbz_${K}`, "");
     lines.push(`| run | ${variants.join(" | ")} |`, `|---|${variants.map(() => "---").join("|")}|`);
     for (const a of authors) {
       const cells = variants.map((v) => {
         const r = rs.find((x) => x.variant === v && (x.id as string).split("/")[1] === a);
-        return r ? `${(r[`chunk_nbz_${K}`] as number)?.toFixed(3)} / ${(r[`book_nbz_${K}`] as number)?.toFixed(3)}` : "";
+        return r ? `${(r[`chunk1k_nbz_${K}`] as number)?.toFixed(3)} / ${(r[`worst1k_nbz_${K}`] as number)?.toFixed(3)}` : "";
       });
       lines.push(`| ${a} | ${cells.join(" | ")} |`);
     }

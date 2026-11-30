@@ -1,0 +1,14 @@
+{
+  "note": "v2: lower background thresholds, margin variant, mia gated by margin, lambda/gate sweep, 1k-token chunks, reports for three candidate defaults",
+  "steps": [
+    {"name": "build", "args": ["build-background", "--data", "{data}", "--split", "{split}", "--out", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--sketch", "27",
+      "--thresholds", "{\"W\":5,\"L\":8,\"A\":12,\"G\":12,\"S\":1}", "--budget", "{\"W\":120000,\"L\":700000,\"A\":600000,\"G\":400000,\"S\":64}"]},
+    {"name": "eval-main", "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-main", "--validate", "3000"]},
+    {"name": "eval-lam0", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-lam0", "--variants", "mia", "--options", "{\"params\":{\"lambda\":0}}"]},
+    {"name": "eval-lam1", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-lam1", "--variants", "mia", "--options", "{\"params\":{\"lambda\":1}}"]},
+    {"name": "eval-nogate", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-nogate", "--variants", "mia", "--options", "{\"params\":{\"miaGate\":\"none\"}}"]},
+    {"name": "reports-bookauc", "required": false, "args": ["evaluate", "--reports-only", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/reports-bookauc", "--variant", "bookauc"]},
+    {"name": "reports-margin", "required": false, "args": ["evaluate", "--reports-only", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/reports-margin", "--variant", "margin"]},
+    {"name": "reports-mia", "required": false, "args": ["evaluate", "--reports-only", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/reports-mia", "--variant", "mia"]}
+  ]
+}

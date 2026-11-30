@@ -182,7 +182,7 @@ export function fragment(doc: Doc, start: number, end: number, spec: { gapped: b
   const highlights: [number, number][] = [];
   let pos = fcs;
   const clean = (s: string) => s.replace(/[_\s]+/g, " ");
-  if (fcs < doc.cs[first]) text += "…";
+  if (fcs > doc.cs[first]) text += "…";
   for (const [x, y] of ranges) {
     text += clean(doc.text.slice(pos, x));
     const h0 = text.length;

@@ -24,10 +24,11 @@ export interface ScoreParams {
   lambda: number; // weight of the within-author discriminability penalty
   blattMinRate: number; // per token
   blattMinBgRate: number; // per token
+  miaGate: "margin" | "lcb" | "none";
 }
 
 export const DEFAULT_SCORE_PARAMS: ScoreParams = {
-  z: 1.645, tau: 0.05, lambda: 0.5, blattMinRate: 1e-5, blattMinBgRate: 1e-6,
+  z: 1.645, tau: 0.05, lambda: 0.5, blattMinRate: 1e-5, blattMinBgRate: 1e-6, miaGate: "margin",
 };
 
 export interface BookInput {
@@ -214,10 +215,13 @@ export function chunkLevelScores(c: ChunkInput, p: ScoreParams) {
   return { zeta, chunkauc: sm, minBookAuc: mn, kw, perBook: a };
 }
 
-/** The proposed default: book-robust chunk attack strength minus within-author separability. */
-export function miaScore(chunkauc: number, kw: number, lcb: number, p: ScoreParams): number {
-  // Patterns whose predictive lower bound is not above background (lcb ≤ 0) cannot be
-  // recognised on a new book with confidence; they are pushed below every gated pattern.
+/**
+ * The proposed default: book-robust chunk attack strength (soft-min over books of the chunk
+ * AUC, rescaled to [−1, 1]) minus λ × within-author separability (Kruskal–Wallis ε²), for
+ * patterns that pass the gate — a positive book-level bound (margin or lcb) that a new book of
+ * the author clears the background. Patterns failing the gate are ranked below all others.
+ */
+export function miaScore(chunkauc: number, kw: number, gate: number, p: ScoreParams): number {
   const s = 2 * (chunkauc - 0.5) - p.lambda * kw;
-  return lcb > 0 ? s : s - 2;
+  return gate > 0 ? s : s - 4;
 }
