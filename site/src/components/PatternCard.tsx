@@ -9,6 +9,8 @@ const FAMILY: Record<string, string> = {
   G: "gapped template",
   S: "sentence length",
   X: "extended template",
+  D: "character voice / dialect",
+  T: "dialogue tags",
 };
 
 export function familyLabel(f: string | null): string {
@@ -58,18 +60,41 @@ function BookStrip({ p, r }: { p: Pattern; r: AuthorResult }) {
   );
 }
 
-/** Cinnamon lists show the robust lift (reached by ~80 % of the books), others the pooled one. */
+/** The ×N badge: engine 0.3's typical-book lift; older data fall back to robust, then pooled lift. */
 export function shownLift(p: Pattern): number | null {
-  return p.robustLift ?? p.lift;
+  return p.typicalLift ?? p.robustLift ?? p.lift;
 }
 
 function liftTitle(p: Pattern): string {
   const parts: string[] = [];
-  if (p.robustLift !== null) parts.push(`about 80% of the books use it at least ${formatLift(p.robustLift)} as often as the background`);
+  if (p.typicalLift !== null) parts.push(`in a typical book, ${formatLift(p.typicalLift)} as often as in general English`);
+  if (p.robustLift !== null) parts.push(`robust: about 80% of the books reach ${formatLift(p.robustLift)}`);
   if (p.lift !== null) parts.push(`pooled over all books: ${formatLift(p.lift)}`);
   if (p.authorPerMillion !== null && p.backgroundPerMillion !== null) parts.push(`${p.authorPerMillion} per million tokens here vs ${p.backgroundPerMillion} in the background`);
   if (p.liftIsLowerBound) parts.push("the background count is only bounded, so this is a lower bound");
   return parts.join("; ");
+}
+
+function SpeechBadge({ share }: { share: number | null }) {
+  if (share === null) return null;
+  const label = share >= 0.75 ? "mostly in dialogue" : share <= 0.25 ? "narration" : null;
+  if (!label) return null;
+  return <span class={`badge speech ${share >= 0.75 ? "dlg" : "nar"}`} title={`${Math.round(share * 100)}% of the matches are inside quoted dialogue`}>{label}</span>;
+}
+
+const isGroup = (family: string | null | undefined) => family === "D" || family === "T";
+
+/** A pattern's head; dialect (D) and dialogue-tag (T) entries get a kind label before their forms. */
+export function PatternHead({ rendering, family, maxForms = 3 }: { rendering: string; family?: string | null; maxForms?: number }) {
+  if (!isGroup(family)) return <Rendering text={rendering} />;
+  const m = /^([^:]+):\s*(.*)$/.exec(rendering);
+  const forms = (m ? m[2] : rendering).split(" · ").filter(Boolean).slice(0, maxForms);
+  return (
+    <span class="grouphead">
+      <span class="kind">{familyLabel(family ?? null)}</span>{" "}
+      {forms.map((f, i) => <>{i > 0 && <span class="sep"> · </span>}<Rendering text={f} /></>)}
+    </span>
+  );
 }
 
 const SLOT_LABEL: Record<string, string> = {
@@ -86,7 +111,7 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
     <li class="pattern">
       <div class="phead">
         <span class="rank">{rank}</span>
-        <Rendering text={p.rendering} />
+        <PatternHead rendering={p.rendering} family={p.family} />
       </div>
       <div class="meta">
         {shownLift(p) !== null && (
@@ -95,19 +120,29 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
           </span>
         )}
         {coverage && <span class={p.booksWith === p.nBooks ? "badge cov full" : "badge cov"}>{coverage}</span>}
+        <SpeechBadge share={p.speechShare} />
         <BookStrip p={p} r={r} />
-        {p.family && <span class="fam">{familyLabel(p.family)}</span>}
+        {p.family && !isGroup(p.family) && <span class="fam">{familyLabel(p.family)}</span>}
       </div>
       {p.fillers.length > 0 && (
         <div class="fillers">
-          {p.fillers.map((g) => (
-            <div>
-              <span class="flabel">{g.slot ? `${SLOT_LABEL[g.slot] ?? g.slot}:` : "fillers:"}</span>{" "}
-              {g.items.slice(0, 12).map((it) => (
-                <span class="filler">{it.text}{it.count !== null && <small> {it.count}</small>}</span>
-              ))}
-            </div>
-          ))}
+          {p.fillers.map((g) =>
+            g.slot === "variant" ? (
+              <div class="variants">
+                <span class="flabel">variants:</span>{" "}
+                {g.items.slice(0, open ? 30 : 6).map((it, i) => (
+                  <>{i > 0 && <span class="sep"> · </span>}<span class="variant"><Rendering text={it.text} />{it.count !== null && <small> {it.count}</small>}</span></>
+                ))}
+                {!open && g.items.length > 6 && <span class="sep"> · …</span>}
+              </div>
+            ) : (
+              <div>
+                <span class="flabel">{g.slot ? `${SLOT_LABEL[g.slot] ?? g.slot}:` : "fillers:"}</span>{" "}
+                {g.items.slice(0, 12).map((it) => (
+                  <span class="filler">{it.text}{it.count !== null && <small> {it.count}</small>}</span>
+                ))}
+              </div>
+            ))}
         </div>
       )}
       {shown.length > 0 && (
@@ -120,7 +155,7 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
           ))}
         </ul>
       )}
-      {(examples.length > 1 || p.members.length > 0) && (
+      {(examples.length > 1 || p.members.length > 0 || p.fillers.some((g) => g.slot === "variant" && g.items.length > 6)) && (
         <button class="more" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? "Show less" : examples.length > 1 ? `${examples.length - 1} more ${examples.length === 2 ? "example" : "examples"}` : "Details"}
         </button>

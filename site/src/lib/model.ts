@@ -27,6 +27,10 @@ export interface Pattern {
   liftIsLowerBound: boolean;
   /** engine 0.2 cinnamon ranking: lift held by most of the books */
   robustLift: number | null;
+  /** engine 0.3 display number: median over books of the book's rate ÷ background rate */
+  typicalLift: number | null;
+  /** engine 0.3: share of the matches inside quoted dialogue (0–1) */
+  speechShare: number | null;
   booksWith: number | null;
   nBooks: number | null;
   authorPerMillion: number | null;
@@ -87,8 +91,8 @@ export const RANKING_LABELS: Record<string, string> = {
 };
 
 export const RANKING_HELP: Record<string, string> = {
-  cinnamon: "Habits a reader would notice: in at least three quarters of the books, and ×N is the lift over general English that about 80% of the books reach.",
-  fingerprint: "What an attribution attack relies on: mostly frequent function words and constructions, used a little more often than usual but very reliably. ×N is the pooled lift.",
+  cinnamon: "Habits a reader would notice, found in at least three quarters of the books. ×N: in a typical book, N times as often as in general English.",
+  fingerprint: "What an attribution attack relies on: mostly frequent function words and constructions, used a little more often than usual but very reliably.",
 };
 
 /** Canonical ranking id: the engine's v1 "hybrid" ranking is the v2 "fingerprint". */
@@ -266,6 +270,8 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
     lift: num(first(p, "lift", "ratio", "x")) ?? num(first(cin, "robustLift")),
     liftIsLowerBound: first(p, "ratioIsLowerBound", "liftIsLowerBound", "lowerBound") === true || first(cin, "backgroundExact") === false,
     robustLift: num(first(p, "robustLift")) ?? num(first(cin, "robustLift")),
+    typicalLift: num(first(p, "typicalLift")) ?? num(first(cin, "typicalLift")),
+    speechShare: num(first(p, "speechShare")) ?? num(first(cin, "speechShare")),
     booksWith,
     nBooks: nBooks ?? nBooksDefault,
     authorPerMillion: num(first(p, "authorPerMillion", "perMillion", "authorPm")),

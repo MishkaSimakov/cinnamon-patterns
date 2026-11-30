@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { Rendering } from "../components/Rendering.tsx";
+import { PatternHead } from "../components/PatternCard.tsx";
 import { type GalleryIndex, loadIndex } from "../lib/gallery.ts";
 import { formatLift } from "../lib/model.ts";
 
@@ -27,7 +27,7 @@ export function Gallery() {
       <section class="gallery">
         <h2>{index ? index.authors.length : 22} classic authors</h2>
         <p class="note">
-          Each list compares all of the author's books in the corpus with 162 Project Gutenberg books by other authors. <span class="key"><span class="badge lift">×12</span> = most of the author's books use it at least 12 times as often as the background</span>, <span class="key"><span class="badge cov full">in 7/7 books</span> = found in every book</span>.
+          Each list compares all of the author's books in the corpus with 162 Project Gutenberg books by other authors. <span class="key"><span class="badge lift">×12</span> = in a typical book of the author, 12 times as often as in general English</span>, <span class="key"><span class="badge cov full">in 7/7 books</span> = found in every book</span>.
         </p>
         {err && <p class="error">Could not load the gallery: {err}</p>}
         {!index && !err && <p class="note">Loading…</p>}
@@ -41,7 +41,7 @@ export function Gallery() {
                   <ul class="cprev">
                     {a.preview.map((p) => (
                       <li>
-                        <Rendering text={p.rendering} />
+                        <PatternHead rendering={p.rendering} family={p.family} maxForms={1} />
                         {p.lift !== null && <span class="badge lift">{p.lowerBound ? "≥" : ""}{formatLift(p.lift)}</span>}
                       </li>
                     ))}

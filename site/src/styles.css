@@ -224,3 +224,11 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1.2rem 3rem; }
 }
 .attn { margin: 0.4rem 0 0 2.1rem; font: 0.78rem/1.45 var(--sans); color: var(--ink3); }
 @media (max-width: 600px) { .attn { margin-left: 0; } }
+.badge.speech { background: var(--chip); color: var(--chip-ink); font-weight: 500; }
+.grouphead .kind {
+  font: 600 0.62em/1 var(--sans); text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent);
+  border: 1px solid var(--accent); border-radius: 5px; padding: 0.25em 0.45em; vertical-align: 0.15em; font-style: normal;
+}
+.sep { color: var(--ink3); }
+.variants { font-size: 0.95rem; }
+.variant small { font: 0.7rem var(--sans); color: var(--ink3); font-style: normal; }

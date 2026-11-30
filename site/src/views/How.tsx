@@ -35,9 +35,10 @@ export function How() {
         and Lovecraft's Cthulhu stories.
       </p>
       <p>
-        The cinnamon ranking leans more on rare words, so mined on one series alone it keeps some of that series' vocabulary
-        (<em>warriors, sword</em> on Barsoom; <em>my companion, clue, cab</em> on Holmes). The lists on this site are mined on
-        all of an author's books, and a pattern must occur in at least three quarters of them, which removes most of it.
+        The cinnamon ranking leans more on rare words, so it also needs a topic guard: words that clump in some scenes and are absent
+        from the rest of the chapter (Zane Grey's <em>trail</em>, <em>valley</em>, <em>camp</em>; Melville's <em>forecastle</em>) are
+        penalised, while habits spread evenly through the text (<em>no small</em>, <em>imputed</em>, <em>immobility</em>). With that
+        penalty Melville's top 10 lost all five ship words it had.
       </p>
       <p>
         Two more guards: names never count (words tagged as proper nouns, or capitalised in mid-sentence more than half the time), and
@@ -47,8 +48,18 @@ export function How() {
       <p>
         The guard has limits. Mark Twain's Tom Sawyer books are narrated in Huck's dialect, so mining them yields <em>reckon</em> and
         <em> if you was</em>, which do not carry over to Twain's other books: a narrator's register looks like style to any statistic
-        that only sees books in that register. Genre topics used consistently also pass, such as Zane Grey's <em>trail</em> in
-        westerns, and so do spelling conventions, such as Baum's American <em>center</em> against a mostly British background.
+        that only sees books in that register. The topic guard is partial (Grey keeps <em>ridges</em>), and spelling conventions
+        pass as habits, such as Burroughs's <em>toward</em> and Baum's American <em>center</em> against a mostly British background.
+      </p>
+
+      <h2>Dialogue and dialect</h2>
+      <p>
+        Every pattern carries the share of its matches that fall inside quoted dialogue, shown as “mostly in dialogue” or
+        “narration” when it is clear-cut. Two kinds of habit are collected into a single entry. A <em>character voice / dialect</em>{" "}
+        entry gathers elided and eye-dialect spellings (<em>'tis, knowed</em> in Hardy; <em>thet, hoss, goin'</em> in Zane Grey) that
+        would otherwise fill the list one spelling at a time. A <em>dialogue tags</em> entry gathers an author's inverted speech
+        tags: Baum's <em>“…,” declared the</em> and <em>“…?” asked the</em> are one habit, not eleven. The individual
+        forms are listed under the entry as variants with their counts.
       </p>
 
       <h2>Pattern families</h2>
@@ -72,11 +83,13 @@ export function How() {
 
       <h2>Two rankings</h2>
       <p>
-        <strong>Cinnamon</strong>, the default, is the list for readers. For each book the miner computes the pattern's lift over a
-        cautious (high) estimate of its background rate, then takes the value that about 80% of the books reach: that is the ×N on
-        each pattern. A pattern must occur in at least three quarters of the books and about 3 times per 100,000 words, and it is
-        penalised when its rate differs a lot between the books. Single function words lose naturally: their lift is ×1.3 to ×2.5,
-        against ×5 to ×150 for the habits worth reading about.
+        <strong>Cinnamon</strong>, the default, is the list for readers. It is ranked by a cautious lift: for each book, the
+        pattern's rate over a high estimate of its background rate, taking the value that about 80% of the books reach. A pattern
+        must occur in at least three quarters of the books and about 3 times per 100,000 words, it is penalised when its rate
+        differs a lot between the books or clumps in scenes, and only patterns with a clear lift are shown. Single function words
+        lose naturally. The ×N on each pattern is the <em>typical</em> lift: in the author's median book, how many times as often
+        it occurs as in general English. Conrad's <em>immobility</em> is ×144 by that measure; the cautious ranking value (×5.7) and
+        the lift pooled over all books are in the badge's tooltip.
       </p>
       <p>
         <strong>Fingerprint</strong> is the list an attribution attack relies on: frequent patterns ranked by how well they
@@ -87,7 +100,7 @@ export function How() {
       <h2>The background</h2>
       <p>
         “General English” here is 162 Project Gutenberg books by other authors (18.3 million tokens). The site ships it as a model of
-        1.19 million patterns with their counts and how they vary between books (7.90 MB gzipped). Your texts and the background go
+        1.19 million patterns with their counts and how they vary between books (7.91 MB gzipped). Your texts and the background go
         through the same tokenizer and part-of-speech tagger (<a href="https://winkjs.org/wink-nlp/">wink-nlp</a>), which is why the
         whole analysis can run in the browser. The tagger is right about 95% of the time, and its mistakes can leak into the
         constructions. The background is 19th- and early 20th-century fiction, so period words like <em>upon</em> and <em>whilst</em> are
@@ -97,11 +110,13 @@ export function How() {
       <h2>Does it work?</h2>
       <p>
         Mined on some of an author's books and tested on held-out ones, the top 30 patterns recognise 1000-token passages of the
-        author with an average AUC over the 22 authors of 0.897 for the cinnamon ranking and 0.900 for the fingerprint, against 0.758
-        for a plain frequency ratio. Of those top-30 patterns, 2.4% (cinnamon) and 0.6% (fingerprint) are names or concentrated in
-        one book, against 70.6% for the frequency ratio. 82% of the cinnamon top 30 have a lift of ×5 or more, against 22% of the
-        fingerprint's. Mined on one series and tested on the author's other books, the cinnamon lists reach 0.853 on average and the
-        fingerprint 0.885; Tom Sawyer is the failure for every method (cinnamon 0.626, fingerprint 0.728).
+        author with an average AUC over the 22 authors of 0.887 for the cinnamon ranking and 0.902 for the fingerprint; Zeta, a classic
+        stylometry method, reaches 0.908. Of those top-30 patterns, 1.2% (cinnamon) and 0.6% (fingerprint) are names or
+        concentrated in one book, against 9.8% for Zeta. Mined on one series and tested on the author's other books, cinnamon reaches
+        0.862 on average and the fingerprint 0.877 (Barsoom 0.955, Holmes 0.803 for cinnamon); Tom Sawyer, narrated in Huck's
+        dialect, stays the failure (cinnamon 0.620). In a blind test on seven W. W. Jacobs books outside the corpus, the list opens
+        with his mock-formal dialogue tags (<em>“…?” inquired the</em>), <em>, at last.</em> and the night-watchman's dialect
+        (<em>'im, o', 'ad</em>).
       </p>
 
       <p>

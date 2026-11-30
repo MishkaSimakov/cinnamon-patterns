@@ -10,7 +10,7 @@ const SHORT = 10_000;
 
 // Share of the bar per stage, from a 1.4M-token run in Chromium (download/decode first time only).
 const STAGE_WEIGHT: [string, number][] = [
-  ["download", 1.6], ["decode", 0.4], ["tokenize", 2.7], ["count", 4.0], ["prefilter", 4.8], ["chunks", 3.1], ["score", 1.7], ["report", 9.1],
+  ["download", 1.6], ["decode", 0.4], ["tokenize", 3.0], ["count", 4.3], ["prefilter", 4.7], ["chunks", 3.1], ["score", 1.9], ["report", 3.7],
 ];
 const TOTAL_WEIGHT = STAGE_WEIGHT.reduce((a, [, w]) => a + w, 0);
 
