@@ -9,6 +9,7 @@ import {
 } from "../core/index.js";
 import { type BookRow, readSplit, resolveDataRoot, tokenizeFiles } from "./corpus.js";
 import { loadModel, log, type parseArgs } from "./main.js";
+import { writeReports } from "./reports.js";
 
 export const SERIES_RUNS: { author: string; series: string }[] = [
   { author: "edgar-rice-burroughs", series: "Barsoom" },
@@ -48,7 +49,7 @@ export async function evalCmd(args: ReturnType<typeof parseArgs>): Promise<void>
   const model = loadModel(String(args.model));
   const out = String(args.out ?? "eval-out");
   mkdirSync(out, { recursive: true });
-  const variants = (args.variants ? String(args.variants).split(",") : [...VARIANTS]) as Variant[];
+  const variants = (args.variants ? String(args.variants).split(",") : VARIANTS.filter((v) => v !== "fingerprint")) as Variant[];
   const Ks = args.k ? String(args.k).split(",").map(Number) : [10, 30, 100];
   const Kmax = Math.max(...Ks);
   let authors = [...new Set(rows.filter((r) => r.role === "target").map((r) => r.author))];
@@ -190,21 +191,6 @@ export async function evalCmd(args: ReturnType<typeof parseArgs>): Promise<void>
   console.log(summary);
 
   if (args.reports) writeReports(args, authors, docs, docIdx, rowOf, model, opts, out);
-}
-
-function writeReports(args: ReturnType<typeof parseArgs>, authors: string[], docs: Doc[], docIdx: (p: (r: BookRow) => boolean) => number[], rowOf: BookRow[], model: BackgroundModel, opts: Partial<AnalyzeOptions>, out: string) {
-  const rdir = join(out, "reports");
-  mkdirSync(rdir, { recursive: true });
-  const variant = (args.variant ?? "hybrid") as Variant;
-  for (const a of authors) {
-    const ids = docIdx((r) => r.author === a);
-    const t = performance.now();
-    const s = mineDocs(ids.map((i) => docs[i]), model, { ...opts, variant, topK: Number(args.topk ?? 50) });
-    const rep = buildReport(s, variant);
-    writeFileSync(join(rdir, `${a}.json`), JSON.stringify(rep, null, 1));
-    writeFileSync(join(rdir, `${a}.md`), reportMarkdown(rep, `Cinnamon expressions — ${a}`));
-    log(`report ${a}: ${ids.length} books (${rowOf[ids[0]]?.author}), ${((performance.now() - t) / 1000).toFixed(1)} s`);
-  }
 }
 
 function range(a: number, b: number): number[] {

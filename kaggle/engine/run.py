@@ -4,12 +4,14 @@ Inputs (attached datasets, located by file name under /kaggle/input):
   manifest.csv + corpus/raw/...   dataset <user>/cinnamon-corpus
   cinnamon.mjs, split.csv,        dataset <user>/cinnamon-engine (staged by scripts/kaggle_engine_dataset.sh)
   engine-config.json              steps to run: {"steps": [{"name": ..., "args": [...]}, ...]}
-Placeholders in args: {data} corpus root, {split} split.csv, {out} /kaggle/working, {tmp} scratch.
+Placeholders in args: {data} corpus root, {split} split.csv, {out} /kaggle/working, {tmp} scratch,
+{file:NAME} any attached input file by name (e.g. neural spans staged with the engine).
 Node is downloaded from nodejs.org (enable_internet must be true).
 """
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -61,6 +63,8 @@ def main():
         args = [subs.get(a, a) for a in step["args"]]
         for k, v in subs.items():
             args = [a.replace(k, v) for a in args]
+        # {file:NAME} → path of an attached input file called NAME
+        args = [re.sub(r"\{file:([^}]+)\}", lambda m: str(find(m.group(1))), a) for a in args]
         heap = str(step.get("heap_mb", 20000))
         cmd = [str(node), f"--max-old-space-size={heap}", str(bundle), *args]
         print(f"\n=== {step['name']}: {' '.join(cmd)}", flush=True)
