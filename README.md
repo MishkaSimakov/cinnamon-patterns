@@ -138,20 +138,19 @@ author's unseen books against unseen background books and other authors' unseen 
 
 | list | held-out AUC | worst book | leakage | series AUC | series leakage | top 100: held-out / series |
 |---|---|---|---|---|---|---|
-| raw ratio¹ | 0.758 | 0.675 | 70.6 % | 0.725 | 53.9 % | 0.859 / 0.832 |
-| Blatt's rules¹ | 0.807 | 0.727 | 47.7 % | 0.783 | 38.3 % | 0.891 / 0.862 |
+| raw ratio | 0.753 | 0.669 | 70.9 % | 0.729 | 52.8 % | 0.858 / 0.832 |
+| Blatt's rules | 0.807 | 0.730 | 47.9 % | 0.783 | 37.8 % | 0.891 / 0.862 |
 | Zeta (Burrows/Craig) | **0.911** | **0.864** | 10.0 % | 0.875 | 30.6 % | 0.922 / 0.897 |
 | fingerprint | 0.903 | 0.850 | **0.6 %** | **0.881** | **7.2 %** | 0.926 / 0.879 |
 | **habits** | 0.891 | 0.850 | 1.8 % | 0.864 | 7.8 % | **0.938 / 0.906** |
 | subject matter | 0.712 | 0.655 | 22.2 % | 0.698 | 22.3 % | 0.720 / 0.737 |
 
-¹ From the engine 0.2 run (same split and protocol, earlier tokenizer); these baselines were not
-re-run.
-
 **Mid-century authors** (engine 0.6, background-mid-v1):
 
 | list | held-out AUC | without Herbert | leakage | without Herbert | series AUC | series leakage |
 |---|---|---|---|---|---|---|
+| raw ratio | 0.820 | 0.803 | 74.0 % | 71.1 % | 0.773 | 33.3 % |
+| Blatt's rules | 0.891 | 0.885 | 28.3 % | 20.4 % | 0.790 | 10.0 % |
 | Zeta | **0.928** | **0.924** | 25.7 % | 17.4 % | **0.934** | 11.1 % |
 | fingerprint | 0.886 | 0.881 | 19.0 % | 10.4 % | 0.919 | **0 %** |
 | **habits** | 0.878 | 0.878 | **15.7 %** | **7.0 %** | 0.901 | **0 %** |
@@ -163,8 +162,10 @@ in one: 93 % leakage for every list. The other columns leave him out.
 What the tables say:
 
 - **Zeta is the strongest detector**, but it leaks: 31 % of its series-mined classic top 30 is
-  names and one-book items. The raw ratio and Blatt's rules are 10–15 AUC points worse, and 38–71 %
-  of their top 30 leaks.
+  names and one-book items. On classic authors the raw ratio and Blatt's rules are 10–16 AUC points
+  worse, and 38–71 % of their top 30 leaks. On the mid-century authors Blatt's rules come closer
+  (0.891 held-out, level with the fingerprint) but still leak 28 % and transfer worse across series
+  (0.790).
 - **Habits detect almost as well as Zeta, leak far less, and are readable.** With the top 100 they
   are the best detector of all on classic authors. They lose a little on classic series transfer:
   mined on one series only, a few of that series' words survive. Mined on all of an author's books,
@@ -242,7 +243,7 @@ They are measured against a corpus of Gutenberg fiction of one era, not against 
 ## Limitations
 
 - **Register shifts.** Mined on the Tom Sawyer books, every method transfers badly to Twain's other
-  books (habits 0.623, Zeta 0.584 in the engine 0.2 run). Those books are narrated in Huck's
+  books (habits 0.622, Zeta 0.579). Those books are narrated in Huck's
   dialect (*reckon, knowed, we was*), so the "series" is a register, not a topic, and nothing inside
   it shows that.
 - **Printers' spelling and punctuation.** Gutenberg texts follow their editions. Trollope's

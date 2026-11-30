@@ -1,0 +1,9 @@
+{
+  "note": "engine 0.6 baselines (v16): raw ratio and Blatt's rules (Zeta and habits as checks) on the v13 protocol, classic (background-v4) and mid (background-mid-v1)",
+  "steps": [
+    {"name": "eval-mid", "args": ["evaluate", "--data", "{data:cinnamon-corpus-mid}", "--split", "{file:mid_split.csv}", "--model", "{file:background-mid.bin}", "--cache", "{tmp}/tok-mid", "--out", "{out}/eval-mid", "--validate", "3000",
+      "--variants", "ratio,blatt,zeta,habits", "--series", "robert-e-howard:Conan,e-e-smith:Lensman,h-beam-piper:Terro-Human"]},
+    {"name": "eval-classic", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{file:background.bin}", "--cache", "{tmp}/tok", "--out", "{out}/eval-classic", "--validate", "3000",
+      "--variants", "ratio,blatt,zeta,habits"]}
+  ]
+}

@@ -332,15 +332,13 @@ Means over runs, K = 30, AUC on 1000-token chunks.
 
 | list | held-out | worst book | 5000-token chunks | leakage | series | series worst | series leakage | K = 100 held-out / series |
 |---|---|---|---|---|---|---|---|---|
-| ratio¹ | 0.758 | 0.675 | 0.906 | 0.706 | 0.725 | 0.626 | 0.539 | 0.859 / 0.832 |
-| blatt¹ | 0.807 | 0.727 | 0.937 | 0.477 | 0.783 | 0.678 | 0.383 | 0.891 / 0.862 |
+| ratio | 0.753 | 0.669 | 0.904 | 0.709 | 0.729 | 0.624 | 0.528 | 0.858 / 0.832 |
+| blatt | 0.807 | 0.730 | 0.939 | 0.479 | 0.783 | 0.670 | 0.378 | 0.891 / 0.862 |
 | zeta | **0.911** | **0.864** | 0.967 | 0.100 | 0.875 | **0.815** | 0.306 | 0.922 / 0.897 |
 | fingerprint | 0.903 | 0.850 | 0.968 | **0.006** | **0.881** | 0.806 | **0.072** | 0.926 / 0.879 |
 | **habits** | 0.891 | 0.850 | **0.979** | 0.018 | 0.864 | 0.771 | 0.078 | **0.938 / 0.906** |
 | habits + subject | 0.894 | 0.850 | 0.980 | 0.024 | 0.855 | 0.755 | 0.083 | 0.939 / 0.907 |
 | subject only | 0.712 | 0.655 | 0.834 | 0.222 | 0.698 | 0.610 | 0.223 | 0.720 / 0.737 |
-
-¹ Engine 0.2 run with tokenizer 3 (same split and protocol); not re-run since.
 
 Series habits per run (engine 0.5): Barsoom 0.958, Oz 0.949, Holmes 0.796, Barsetshire 0.894,
 Cthulhu 0.969, Tom Sawyer 0.623. Engine 0.6 changed classic results only through the pooling of
@@ -350,6 +348,8 @@ Lovecraft's stories, which lowered the Cthulhu worst-book AUC from 0.961 to 0.78
 
 | list | held-out | worst book | 5000-token chunks | leakage | series | series worst | series leakage | K = 100 held-out / series |
 |---|---|---|---|---|---|---|---|---|
+| ratio | 0.820 | 0.645 | 0.947 | 0.740 | 0.773 | 0.482 | 0.333 | 0.915 / 0.864 |
+| blatt | 0.891 | 0.779 | **0.978** | 0.283 | 0.790 | 0.581 | 0.100 | 0.935 / 0.878 |
 | zeta | **0.928** | **0.854** | 0.974 | 0.257 | **0.934** | **0.768** | 0.111 | 0.945 / 0.940 |
 | fingerprint | 0.886 | 0.788 | 0.968 | 0.190 | 0.919 | 0.737 | **0.000** | 0.916 / 0.935 |
 | **habits** | 0.878 | 0.750 | 0.976 | **0.157** | 0.901 | 0.672 | **0.000** | 0.921 / 0.948 |
@@ -357,7 +357,7 @@ Lovecraft's stories, which lowered the Cthulhu worst-book AUC from 0.961 to 0.78
 | subject only | 0.747 | 0.582 | 0.851 | 0.395 | 0.835 | 0.623 | 0.056 | 0.760 / 0.851 |
 
 Without Frank Herbert (5 stories, so his held-out run mines 2–3 and every pattern sits in one of
-them: 0.93 leakage for habits): held-out AUC / leakage is Zeta 0.924 / 0.174, fingerprint
+them: 0.93 leakage for habits): held-out AUC / leakage is ratio 0.803 / 0.711, Blatt 0.885 / 0.204, Zeta 0.924 / 0.174, fingerprint
 0.881 / 0.104, habits 0.878 / 0.070, subject 0.774 / 0.328.
 
 Mid-century held-out per author (habits): Dick 0.938, Bradbury 0.927, Howard 0.960, Leiber 0.756,
