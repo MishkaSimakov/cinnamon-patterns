@@ -8,7 +8,7 @@ import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, topicP
 import { kruskalEpsilon2 } from "./stats.js";
 import { speechShare } from "./group.js";
 import { symbols } from "./symbols.js";
-import { BOUNDARY, type Doc, F_BOUND, F_FUNC, POS_CODE } from "./tokenize.js";
+import { BOUNDARY, type Doc, F_BOUND, F_CAPMID, F_FUNC, F_PROPN, POS_CODE } from "./tokenize.js";
 import type { BackgroundModel } from "./background.js";
 
 export type Slot = { k: "lit" | "abs"; sym: number } | { k: "gap"; max: number };
@@ -99,6 +99,19 @@ export interface ExtendContext {
 }
 
 /** Per-book counts, background bound, within-author penalty and cinnamon score. */
+/** Some content slot of the template is a noun (first occurrence). */
+function templateHasNoun(ctx: ExtendContext, t: Template): boolean {
+  const o = t.occ[0];
+  if (!o) return false;
+  const d = ctx.docs[o.doc];
+  for (let i = 0; i < t.slots.length; i++) {
+    const p = slotPosition(t.slots, o, i);
+    if (p < 0 || d.flags[p] & (F_FUNC | F_BOUND)) continue;
+    if (d.pos[p] === POS_CODE.NOUN) return true;
+  }
+  return false;
+}
+
 /** Every literal/class content slot of the template is a noun (first occurrence). */
 function templateNounOnly(ctx: ExtendContext, t: Template): boolean {
   const o = t.occ[0];
@@ -115,9 +128,6 @@ function templateNounOnly(ctx: ExtendContext, t: Template): boolean {
 }
 
 export function templateStats(ctx: ExtendContext, t: Template, seedBg: { count: number; books: number; kb?: number } | null): TemplateStats {
-  const n = ctx.docs.length;
-  const counts = new Array(n).fill(0);
-  for (const o of t.occ) counts[o.doc]++;
   let bgCount = Infinity, bgBooks = 0, exact = false;
   if (seedBg) { bgCount = seedBg.count; bgBooks = seedBg.books; }
   if (t.occ.length) {
@@ -126,6 +136,22 @@ export function templateStats(ctx: ExtendContext, t: Template, seedBg: { count: 
     else if (b.count < bgCount) { bgCount = b.count; bgBooks = b.books; exact = false; }
   }
   if (!Number.isFinite(bgCount)) bgCount = 0;
+  const nk = seedBg?.kb ?? Infinity;
+  return occStats(ctx, t.occ, t.slots, bgCount, exact, bgBooks, nk, Number.isFinite(nk) && templateHasNoun(ctx, t), templateHasNoun(ctx, t));
+}
+
+/**
+ * Statistics of a set of matches against a background count: per-book counts, within-author
+ * separability, topic penalty (scene clumping, background burstiness of nouns), cinnamon score.
+ * Used for single templates and for merged display groups (their union of matches).
+ */
+export function occStats(
+  ctx: ExtendContext, occ: TOcc[], slots: Slot[], bgCount: number, exact: boolean, bgBooks: number, kb: number, nounOnly: boolean,
+  hasNoun = true,
+): TemplateStats {
+  const n = ctx.docs.length;
+  const counts = new Array(n).fill(0);
+  for (const o of occ) counts[o.doc]++;
   // chunk-level within-author separability
   const L = ctx.L;
   const chunkBase: number[] = [];
@@ -137,7 +163,7 @@ export function templateStats(ctx: ExtendContext, t: Template, seedBg: { count: 
     for (let c = 0; c < full; c++) { chunkE.push(L); chunkDoc.push(i); }
   });
   const y = new Float64Array(chunkE.length);
-  for (const o of t.occ) {
+  for (const o of occ) {
     const d = ctx.docs[o.doc];
     const full = Math.floor(d.exposure / L);
     const c = full === 0 ? 0 : Math.floor(d.widx[o.start] / L);
@@ -150,12 +176,11 @@ export function templateStats(ctx: ExtendContext, t: Template, seedBg: { count: 
   const kw = kruskalEpsilon2(y, chunkDoc, n);
   const N = ctx.bg.header.nTokens;
   const cb = cinnamonBook(counts, ctx.E, bgCount, N, ctx.cp);
-  const nounOnly = templateNounOnly(ctx, t);
-  const topic = topicPenalty(pres.presence, pres.expected, seedBg?.kb ?? 1e9, bgCount, nounOnly, ctx.cp, speechShare(ctx.docs, t.occ));
-  const punctOnly = t.slots.every((sl) => sl.k === "gap" || (sl.k === "lit" && (symbols.str[sl.sym] === BOUNDARY || /^[^\p{L}\p{N}]+$/u.test(symbols.str[sl.sym]))));
+  const topic = topicPenalty(pres.presence, pres.expected, kb, bgCount, nounOnly, ctx.cp, speechShare(ctx.docs, occ), hasNoun);
+  const punctOnly = slots.every((sl) => sl.k === "gap" || (sl.k === "lit" && (symbols.str[sl.sym] === BOUNDARY || /^[^\p{L}\p{N}]+$/u.test(symbols.str[sl.sym]))));
   if (punctOnly && bgCount / N < (ctx.punctMinBgRate ?? 0)) cb.ok = false;
   return {
-    counts, bgCount, bgExact: exact, bgBooks, kw, cin: cinnamonScore(cb, kw, ctx.cp) - readabilityPenalty(t.slots) - topic, robust: cb.robust,
+    counts, bgCount, bgExact: exact, bgBooks, kw, cin: cinnamonScore(cb, kw, ctx.cp) - readabilityPenalty(slots) - topic, robust: cb.robust,
     topic, presenceRatio: (pres.presence + 5) / (pres.expected + 5),
     coverage: cb.coverage, medianRate: cb.medianRate,
   };
@@ -404,14 +429,18 @@ export function fillersOf(docs: Doc[], t: Template, k = 5): Fillers[] {
     for (const o of t.occ) {
       const d = docs[o.doc];
       let text: string;
+      // names (PROPN-tagged or capitalised mid-sentence) are not shown as fillers
+      const isName = (q: number) => (d.flags[q] & (F_PROPN | F_CAPMID)) !== 0;
       if (s.k === "gap") {
         if (o.gs < 0) continue;
         const parts: string[] = [];
-        for (let q = o.gs; q < o.ge; q++) parts.push(symbols.str[d.lit[q]]);
+        let name = false;
+        for (let q = o.gs; q < o.ge; q++) { parts.push(symbols.str[d.lit[q]]); if (isName(q)) name = true; }
+        if (name) continue;
         text = parts.join(" ");
       } else {
         const p = slotPosition(t.slots, o, i);
-        if (p < 0) continue;
+        if (p < 0 || isName(p)) continue;
         text = symbols.str[d.lit[p]];
       }
       m.set(text, (m.get(text) ?? 0) + 1);

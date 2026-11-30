@@ -242,3 +242,9 @@ export function renderKey(key: string): string {
 export function keyHasPropn(key: string): boolean {
   return /(^|[ :])PROPN( |$)/.test(key);
 }
+
+/** (h1, h2) of the single-word pattern (family W) of a symbol, as the lattice emits it. */
+export function wordHashes(sym: number): [number, number] {
+  const spec = packSpec(FAM_W, 1);
+  return [fmix(step1(seed1(spec), symbols.h1[sym]) ^ 1), fmix(step2(seed2(spec), symbols.h2[sym]) ^ 1)];
+}

@@ -8,7 +8,7 @@
 import { FUNCTION_WORDS } from "./lexicon.js";
 import { symbols } from "./symbols.js";
 import type { Slot, TOcc } from "./extend.js";
-import { BOUNDARY, type Doc, F_BOUND, F_SPEECH } from "./tokenize.js";
+import { BOUNDARY, type Doc, F_ALPHA, F_BOUND, F_SPEECH } from "./tokenize.js";
 
 /** Crude English stemmer for grouping display variants (not for counting). */
 export function stem(w: string): string {
@@ -38,17 +38,26 @@ export function signature(slots: Slot[]): string {
   return content.length ? "c:" + content.join(" ") : "a:" + all.join(" ");
 }
 
-/** Share of occurrences whose first real token is inside quoted speech. */
+/**
+ * Share of occurrences whose words are inside quoted speech: the first token that is neither the
+ * sentence marker nor a quotation mark decides, so a dialogue tag ("…," said he) is narration.
+ */
 export function speechShare(docs: Doc[], occ: TOcc[]): number {
   if (!occ.length) return 0;
-  let s = 0;
+  let s = 0, n = 0;
   for (const o of occ) {
-    const d = docs[o.doc];
-    let t = o.start;
-    while (t < o.end - 1 && d.flags[t] & F_BOUND) t++;
-    if (d.flags[t] & F_SPEECH) s++;
+    const t = firstWord(docs[o.doc], o.start, o.end);
+    if (t < 0) continue; // a punctuation-only pattern: undefined
+    n++;
+    if (docs[o.doc].flags[t] & F_SPEECH) s++;
   }
-  return s / occ.length;
+  return n ? s / n : 0;
+}
+
+/** First alphabetic token of a match (−1 if none): punctuation and quote marks belong to both sides. */
+export function firstWord(d: Doc, start: number, end: number): number {
+  for (let t = start; t < end; t++) if (d.flags[t] & F_ALPHA) return t;
+  return -1;
 }
 
 /** Share of a's occurrences within ±slack tokens of an occurrence of b. */
@@ -122,4 +131,74 @@ export function groupItems(items: GroupItem[], totalTokens: number, overlap = 0.
     groups.get(r)!.push(i);
   }
   return [...groups.values()];
+}
+
+// ---------------------------------------------------------------------------------------------
+// v4 grouping: greedy and non-transitive. Each entry is compared with the *head* of existing
+// groups only, so near-by but distinct habits never chain.
+
+const DETERMINERS = new Set(["the", "a", "an"]);
+
+/**
+ * Variant signature: the slots without punctuation, sentence marker and gaps, without leading or
+ * trailing articles, content words stemmed. "trail." = "the trails" = "trail"; "came upon" ≠
+ * "came into"; "discern" = "discerned".
+ */
+export function variantSignature(slots: Slot[]): string | null {
+  const t: string[] = [];
+  for (const s of slots) {
+    if (s.k === "gap") continue;
+    const w = symbols.str[s.sym];
+    if (w === BOUNDARY || !/[\p{L}\p{N}]/u.test(w)) continue;
+    if (s.k === "abs") { t.push(w); continue; }
+    t.push(FUNCTION_WORDS.has(w) ? w : stem(w));
+  }
+  while (t.length && DETERMINERS.has(t[0])) t.shift();
+  while (t.length && DETERMINERS.has(t[t.length - 1])) t.pop();
+  if (!t.length || t.every((x) => FUNCTION_WORDS.has(x) || /^[A-Z]+$/.test(x))) return null; // no lexical head
+  return t.join(" ");
+}
+
+export type GroupKind = "habit" | "dialect" | "tags" | "orthography";
+
+export interface GreedyItem {
+  sig: string | null;
+  kind: GroupKind;
+  occ: TOcc[];
+}
+
+/**
+ * Greedy grouping of items already sorted best first. An item joins the first group whose head
+ * has the same kind for a family kind (dialect, tags, orthography), or, for habits, the same
+ * variant signature or a strict mutual overlap (≥ 50 % of each one's matches within ±2 tokens of
+ * the other's: two renderings of the same text). Returns index lists, head first.
+ */
+export function groupGreedy(items: GreedyItem[], overlap = 0.5): number[][] {
+  const groups: number[][] = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    let target: number[] | undefined;
+    for (const g of groups) {
+      const h = items[g[0]];
+      if (it.kind !== h.kind) continue;
+      if (it.kind !== "habit") { target = g; break; }
+      if (it.sig && it.sig === h.sig) { target = g; break; }
+      if (nearOverlap(it.occ, h.occ) >= overlap && nearOverlap(h.occ, it.occ) >= overlap) { target = g; break; }
+    }
+    if (target) target.push(i);
+    else groups.push([i]);
+  }
+  return groups;
+}
+
+/** Union of matches (overlapping matches counted once), sorted. */
+export function unionOccurrences(lists: TOcc[][]): TOcc[] {
+  const all = lists.flat().sort((a, b) => a.doc - b.doc || a.start - b.start || b.end - a.end);
+  const out: TOcc[] = [];
+  for (const o of all) {
+    const last = out[out.length - 1];
+    if (last && last.doc === o.doc && o.start < last.end) continue;
+    out.push(o);
+  }
+  return out;
 }

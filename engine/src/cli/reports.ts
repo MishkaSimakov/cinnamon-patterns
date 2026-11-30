@@ -10,7 +10,7 @@ import type { BookRow } from "./corpus.js";
 import { log, type parseArgs } from "./main.js";
 import { attentionOf, type BookSpans, loadSpans, type Proposal, proposals } from "./neural.js";
 
-export const GALLERY_VERSION = 2;
+export const GALLERY_VERSION = 3;
 
 /** Compact per-author export consumed by the site (schema in gallery/README.md). */
 export function galleryOf(author: string, rep: Report, cinK = 40, fpK = 20, frags = 6) {
@@ -23,6 +23,9 @@ export function galleryOf(author: string, rep: Report, cinK = 40, fpK = 20, frag
     ratioIsLowerBound: p.ratioIsLowerBound ?? false,
     robustLift: p.cinnamon?.robustLift ?? null,
     typicalLift: p.typicalLift ?? null,
+    kind: p.kind ?? "habit",
+    bgHits: p.bgHits ?? null,
+    bgRare: p.bgRare ?? false,
     speechShare: p.speechShare ?? null,
     topicPenalty: p.cinnamon?.topicPenalty ?? null,
     score: p.score,

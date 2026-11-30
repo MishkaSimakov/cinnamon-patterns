@@ -11,11 +11,12 @@ export interface CinnamonParams {
   topicScene: number; // weight of the scene-clumping term of the topic penalty
   topicBackground: number; // weight of the background-burstiness term (noun-only patterns)
   topicKb: number; // background Gamma shape below which a noun counts as bursty
+  topicDeadZone: number; // presence ratios at or above this are not scene clumping
 }
 
 export const DEFAULT_CINNAMON: CinnamonParams = {
   coverage: 0.75, minRate: 2.5e-5, quantile: 0.2, pseudo: 0.5, lambda: 1,
-  topicScene: 2.5, topicBackground: 0.3, topicKb: 0.3,
+  topicScene: 4, topicBackground: 0.8, topicKb: 0.25, topicDeadZone: 0.85,
 };
 
 /** ~90 % upper confidence value of the background rate from a count (or a count bound) C. */
@@ -66,16 +67,21 @@ export function cinnamonScore(c: CinnamonBook, kw: number, cp: CinnamonParams): 
  * occurs in fewer 2000-token chunks than its per-book rate predicts (trail, the deck: 60–75 % of
  * the Poisson presence; habits 85–100 %). Nouns concentrated in a few background books (Gamma
  * shape kb < topicKb, i.e. bursty: westerns, sea novels) get a second, smaller term.
- *   penalty = topicScene · max(0, −log presenceRatio) + topicBackground · max(0, log(topicKb / kb))·[noun-only, C ≥ 25]
+ *   penalty = topicScene · max(0, −log(presenceRatio / topicDeadZone)) + topicBackground · max(0, log(topicKb / kb))·[noun-only, C ≥ 25]
  * presenceRatio = (chunks containing it + 5) / (Σ_chunks (1 − exp(−r_b·e_j)) + 5) with r_b the
  * book's own rate (the +5 shrinks small counts towards 1). The scene term is scaled by the
  * factor min(1, 2·(1 − speech share)): dialogue-dominant patterns clump in dialogue scenes, not topics.
  */
-export function topicPenalty(presence: number, expectedPresence: number, kb: number, bgCount: number, nounOnly: boolean, cp: CinnamonParams, speechShare = 0): number {
+export function topicPenalty(presence: number, expectedPresence: number, kb: number, bgCount: number, nounOnly: boolean, cp: CinnamonParams, speechShare = 0, hasNoun = true): number {
   const ratio = Math.min(1, (presence + 5) / (expectedPresence + 5));
   // dialogue clumps in dialogue scenes: the scene term applies to the narration share only
-  let p = cp.topicScene * Math.max(0, -Math.log(ratio)) * Math.min(1, 2 * (1 - Math.min(1, speechShare)));
-  if (nounOnly && bgCount >= 25 && kb < cp.topicKb) p += cp.topicBackground * Math.log(cp.topicKb / Math.max(kb, 1e-3));
+  // v4: a dead zone — habits spread over passages sit at 0.85–1.05 (edifice 0.80, tedious 0.85,
+  // attachment 0.85 were hit in v3), scene vocabulary at 0.6–0.8 (trail 0.68, valley 0.68)
+  // the scene term needs a noun: settings are nouns (trail, deck); "tedious" and "was he to" are not
+  let p = hasNoun ? cp.topicScene * Math.max(0, -Math.log(ratio / cp.topicDeadZone)) * Math.min(1, 2 * (1 - Math.min(1, speechShare))) : 0;
+  // v4: `nounOnly` = "has a content noun whose single-word background stats (≥ 25 hits) give kb"
+  void bgCount;
+  if (nounOnly && kb < cp.topicKb) p += cp.topicBackground * Math.log(cp.topicKb / Math.max(kb, 1e-3));
   return p;
 }
 

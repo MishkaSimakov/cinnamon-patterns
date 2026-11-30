@@ -14,6 +14,7 @@ export * from "./tokenize.js";
 export * from "./cinnamon.js";
 export * from "./extend.js";
 export * from "./group.js";
+export * from "./spelling.js";
 export { symbols } from "./symbols.js";
 
 /**

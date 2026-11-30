@@ -2,20 +2,22 @@
 // background model with every variant, clusters overlapping patterns and builds the report.
 import type { BackgroundModel } from "./background.js";
 import {
-  enumerate, FAM_A, FAM_G, FAM_L, FAM_S, FAM_W, FAMILY_NAMES, keyHasPropn, patternKey, renderKey,
+  enumerate, FAM_A, FAM_G, FAM_L, FAM_S, FAM_W, FAMILY_NAMES, keyHasPropn, patternKey, renderKey, wordHashes,
   specA, specB, specFamily,
 } from "./lattice.js";
 import {
   bookLevelScores, chunkLevelScores, DEFAULT_SCORE_PARAMS, miaScore, miabScore, type ScoreParams,
   type Variant, VARIANTS,
 } from "./scoring.js";
-import { type Doc, F_ALPHA, F_BOUND, F_CAPMID, F_FUNC, F_PROPN, F_SPEECH, POS_CODE, tokenize } from "./tokenize.js";
+import { BOUNDARY, type Doc, F_ALPHA, F_BOUND, F_CAPMID, F_FUNC, F_PROPN, F_SPEECH, POS_CODE, tokenize } from "./tokenize.js";
 
 const POS_NOUN = POS_CODE.NOUN;
-import { type GroupItem, groupItems, nearOverlap, speechShare } from "./group.js";
+import { type GreedyItem, type GroupKind, groupGreedy, nearOverlap, speechShare, unionOccurrences, variantSignature } from "./group.js";
+import { spellingAlternates } from "./spelling.js";
+import { FUNCTION_WORDS } from "./lexicon.js";
 import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, DEFAULT_CINNAMON, topicPenalty, typicalLift } from "./cinnamon.js";
 import {
-  type ExtendContext, extendTemplate, slotPosition, type Template, type TemplateStats, templateKey, templateOf, templateOverlap,
+  type ExtendContext, extendTemplate, occStats, slotPosition, type Template, type TemplateStats, templateKey, templateOf, templateOverlap,
   type TOcc, toTOcc,
 } from "./extend.js";
 import { symbols } from "./symbols.js";
@@ -55,6 +57,8 @@ export interface AnalyzeOptions {
   displayMinTypical: number; // cinnamon display floor on the typical-book lift
   dialectSpeech: number; // share of matches inside quoted speech for a dialect form
   dialectBgRate: number; // a word rarer than this in the background (per token) is non-standard
+  orthographyDemotion: number; // log-lift units taken off spelling-preference entries
+  orthographyExtreme: number; // …unless their typical-book lift reaches this
   /** progress callback: stage name and fraction done in [0, 1] (browser workers) */
   onProgress?: (stage: string, fraction: number) => void;
 }
@@ -89,6 +93,8 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   displayMinTypical: 4,
   dialectSpeech: 0.75,
   dialectBgRate: 5e-6,
+  orthographyDemotion: 1.5,
+  orthographyExtreme: 50,
 };
 
 export interface Occurrences {
@@ -106,9 +112,10 @@ export interface CinnamonCluster {
   occ: TOcc[]; // matches of the displayed form
   score: number; // display score (group-adjusted)
   speechShare: number;
-  variants: { key: string; rendering: string; count: number }[]; // merged entries (incl. this one)
+  variants: { key: string; rendering: string; count: number; note?: string }[]; // merged entries (incl. this one)
   dialect: boolean;
   tagFamily?: boolean; // a family of inverted dialogue tags
+  kind?: GroupKind;
 }
 
 /** True when every slot of a key is punctuation or the sentence marker (gap allowed). */
@@ -158,6 +165,8 @@ export class Session {
   cinMedianRate = new Float64Array(0);
   /** topic penalty and presence ratio per pool slot */
   topic = new Float64Array(0);
+  /** smallest background Gamma shape of the pattern's content nouns (∞ if none) */
+  nounKbOf = new Float64Array(0);
   presenceRatio = new Float64Array(0);
   // chunks
   chunkDoc!: Int32Array;
@@ -201,7 +210,7 @@ export class Session {
     this.time("count", () => this.countPass());
     this.time("prefilter", () => this.prefilterAndPool());
     this.time("chunks", () => this.chunkPass());
-    this.time("score", () => { this.scoreChunks(); this.inheritTopic(); });
+    this.time("score", () => this.scoreChunks());
     return this;
   }
 
@@ -218,6 +227,7 @@ export class Session {
     this.speech = new Uint32Array(size);
     const lat = bg.header.lattice;
     const wantUnatt = this.opts.unattested > 0;
+    const quoteSym = symbols.id('"');
     this.docs.forEach((doc, d) => {
       this.progress("count", d / this.n);
       const cnt = this.counts[d];
@@ -239,8 +249,8 @@ export class Session {
         cnt[i]++;
         {
           let t = start;
-          while (t < end - 1 && flags[t] & F_BOUND) t++;
-          if (flags[t] & F_SPEECH) sp[i]++;
+          while (t < end - 1 && !(flags[t] & F_ALPHA)) t++;
+          if (flags[t] & F_SPEECH && flags[t] & F_ALPHA) sp[i]++;
         }
         if (fd[i] < 0) {
           fd[i] = d; fs[i] = start; fe[i] = end; so[i] = spec;
@@ -441,6 +451,7 @@ export class Session {
     const mu0 = 1 / bg.header.nTokens;
     this.perBookAuc = new Array(P);
     this.topic = new Float64Array(P);
+    this.nounKbOf = new Float64Array(P).fill(Infinity);
     this.presenceRatio = new Float64Array(P);
     this.progress("chunks", 1);
     for (let s = 0; s < P; s++) {
@@ -464,7 +475,9 @@ export class Session {
       this.presenceRatio[s] = (pr.presence + 5) / (pr.expected + 5);
       let tot = 0;
       for (let d = 0; d < this.n; d++) tot += this.counts[d][i];
-      this.topic[s] = topicPenalty(pr.presence, pr.expected, bg.kb(i), bg.C[i], this.nounOnly(i), this.opts.cinnamon, this.speech[i] / Math.max(1, tot));
+      const nk = this.nounKb(i);
+      this.nounKbOf[s] = nk;
+      this.topic[s] = topicPenalty(pr.presence, pr.expected, nk, bg.C[i], Number.isFinite(nk), this.opts.cinnamon, this.speech[i] / Math.max(1, tot), this.hasNoun(i));
       this.scores.cinnamon[s] = this.cinOk[s]
         ? cinnamonScore({ robust: this.cinRobust[s], coverage: this.cinCoverage[s], medianRate: this.cinMedianRate[s], ok: true }, r.kw, this.opts.cinnamon) - this.topic[s]
         : -Infinity;
@@ -537,7 +550,7 @@ export class Session {
   }
 
   // ---- pass 3: occurrences of selected patterns ----------------------------------------------
-  collectOccurrences(slots: Iterable<number>, perDocCapOf?: (slot: number) => number): void {
+  collectOccurrences(slots: Iterable<number>, perDocCapOf?: (slot: number) => number, onDoc?: (done: number, total: number) => void): void {
     const want = new Set<number>();
     for (const s of slots) if (!this.occ.has(s)) want.add(s);
     if (!want.size) return;
@@ -548,6 +561,7 @@ export class Session {
     for (const s of want) acc.set(s, { d: [], s: [], e: [], perDoc: 0 });
     const bg = this.bg, lat = bg.header.lattice;
     this.docs.forEach((doc, d) => {
+      onDoc?.(d, this.n);
       for (const a of acc.values()) a.perDoc = 0;
       // keep an even spread within the book: count first, then sample every k-th
       const tot = new Map<number, number>();
@@ -605,6 +619,33 @@ export class Session {
       if (k >= 0) out.push(k);
     }, st, en);
     return out;
+  }
+
+  /**
+   * Background burstiness of a pattern's nouns: the smallest Gamma shape kb among its content
+   * nouns as single words with ≥ 25 background hits (a phrase like "the forecastle," is as genre-
+   * bound as "forecastle"). ∞ when it has no such noun.
+   */
+  nounKb(i: number): number {
+    const doc = this.docs[this.firstDoc[i]];
+    let kb = Infinity;
+    for (let t = this.firstStart[i]; t < this.firstEnd[i]; t++) {
+      if (doc.flags[t] & (F_FUNC | F_BOUND) || doc.pos[t] !== POS_NOUN) continue;
+      const [h1, h2] = wordHashes(doc.lit[t]);
+      const k = this.bg.lookup(h1, h2);
+      if (k >= 0 && this.bg.C[k] >= 25) kb = Math.min(kb, this.bg.kb(k));
+    }
+    return kb;
+  }
+
+  /** True when pattern i (first occurrence) has a content noun. */
+  hasNoun(i: number): boolean {
+    const doc = this.docs[this.firstDoc[i]];
+    for (let t = this.firstStart[i]; t < this.firstEnd[i]; t++) {
+      if (doc.flags[t] & (F_FUNC | F_BOUND)) continue;
+      if (doc.pos[t] === POS_NOUN) return true;
+    }
+    return false;
   }
 
   /** True when every content token of pattern i (first occurrence) is a noun. */
@@ -694,7 +735,7 @@ export class Session {
       const doc = this.docs[this.firstDoc[i]];
       const slots = templateOf(doc, this.specOf[i], this.firstStart[i], this.firstEnd[i]);
       let res: CinnamonCluster;
-      const seedBg = { count: this.bg.C[i], books: this.bg.Db[i], kb: this.bg.kb(i) };
+      const seedBg = { count: this.bg.C[i], books: this.bg.Db[i], kb: this.nounKb(i) };
       const hOcc = occ.get(h)!;
       if (!slots || this.opts.extendMaxLen <= 0) {
         res = { cluster: c, template: null, stats: null, steps: [], key: this.keys[h], occ: hOcc, score: this.scores.cinnamon[h], speechShare: 0, variants: [], dialect: false };
@@ -713,50 +754,78 @@ export class Session {
       byKey.set(res.key, res);
       ext.push(res);
     });
-    // display grouping: variants, overlapping families, dialect
+    // display grouping (v4): greedy against group heads only; numbers from the union of matches
+    const kindOf = (r: CinnamonCluster): GroupKind => {
+      if (!r.template) return "habit";
+      const ns = this.nonStandard(r.template);
+      // eye-dialect: elided spellings ('im, ridin') wherever they occur, or rare spellings (thet,
+      // mebbe) used mostly in characters' speech
+      if (ns === "elided" || (ns === "rare" && r.speechShare >= this.opts.dialectSpeech)) return "dialect";
+      if (this.isDialogueTag(r.template)) return "tags";
+      if (this.spelling(r.template)) return "orthography";
+      return "habit";
+    };
     for (const r of ext) {
       r.speechShare = speechShare(this.docs, r.occ);
-      // eye-dialect: elided spellings ('im, ridin') wherever they occur (a dialect narrator is
-      // still dialect), or rare spellings (thet, mebbe) used almost only in characters' speech
-      const ns = r.template ? this.nonStandard(r.template) : "";
-      r.dialect = ns === "elided" || (ns === "rare" && r.speechShare >= this.opts.dialectSpeech);
+      r.kind = kindOf(r);
+      r.dialect = r.kind === "dialect";
     }
-    const items: GroupItem[] = ext.map((r) => ({
-      slots: r.template?.slots ?? null, occ: r.occ, score: r.score, topic: r.stats?.topic ?? this.topic[r.cluster.head], dialect: r.dialect,
-      tag: r.template ? this.isDialogueTag(r.template) : false,
-    }));
-    const groups = groupItems(items, this.E.reduce((a, b) => a + b, 0));
+    ext.sort((x, y) => y.score - x.score);
+    const items: GreedyItem[] = ext.map((r) => ({ sig: r.template ? variantSignature(r.template.slots) : null, kind: r.kind!, occ: r.occ }));
+    const groups = groupGreedy(items);
+    const N = this.bg.header.nTokens;
     const out: CinnamonCluster[] = [];
     for (const g of groups) {
       const members = g.map((j) => ext[j]);
-      members.sort((x, y) => y.score - x.score);
-      const best = members[0];
-      // representative: a member covering ≥ 60 % of the group's matches (the general form), else the best
-      let rep = best;
-      const allTags = members.every((m) => m.template && this.isDialogueTag(m.template));
-      // a tag family is shown by its most distinctive tag (said the other, declared the)
-      if (members.length > 1 && !allTags) {
-        const all = members.flatMap((m) => m.occ);
-        const general = members.filter((m) => m !== best && !m.dialect && nearOverlap(all, m.occ, 0) >= 0.6 && m.score >= best.score - 3);
-        if (general.length) rep = general.sort((x, y) => y.occ.length - x.occ.length)[0];
+      const head = members[0];
+      if (members.length === 1 || !head.template) {
+        out.push({ ...head, variants: [] });
+        continue;
       }
-      const maxTopic = Math.max(...g.map((j) => items[j].topic));
-      const repTopic = items[ext.indexOf(rep)].topic;
-      const groupScore = best.score - Math.max(0, maxTopic - repTopic);
-      const dialect = members.length > 1 && members.every((m) => m.dialect);
-      const tagGroup = members.length > 1 && members.every((m) => m.template && this.isDialogueTag(m.template));
-      const merged: CinnamonCluster = {
-        ...rep, score: groupScore, dialect: dialect || rep.dialect, tagFamily: tagGroup,
+      // representative: tags, dialect, spelling show their most distinctive member (the head); a
+      // habit's variants show the most frequent plain form ("trail", not "trail.")
+      let rep = head;
+      if (head.kind === "habit") {
+        rep = [...members].filter((m) => m.template).sort((x, y) => y.occ.length - x.occ.length)[0];
+      }
+      // union of matches; background count = Σ members' counts, each weighted by the share of its
+      // matches not already covered by earlier members (overlapping renderings are not double counted)
+      const lists: TOcc[][] = [];
+      let bgCount = 0, bgBooks = 0, nounOnly = true, kb = Infinity, hasNoun = false;
+      for (const m of members) {
+        const covered = lists.length ? nearOverlap(m.occ, unionOccurrences(lists), 0) : 0;
+        const mb = m.stats ? m.stats.bgCount : this.bg.C[this.pool[m.cluster.head]];
+        bgCount += mb * (1 - covered);
+        bgBooks = Math.max(bgBooks, m.stats ? m.stats.bgBooks : this.bg.Db[this.pool[m.cluster.head]]);
+        lists.push(m.occ);
+        const i = this.pool[m.cluster.head];
+        nounOnly = nounOnly && this.nounOnly(i);
+        hasNoun = hasNoun || this.hasNoun(i);
+        kb = Math.min(kb, this.nounKb(i));
+
+      }
+      const occ = unionOccurrences(lists);
+      const st = occStats(this.extendContext(), occ, rep.template!.slots, bgCount, false, bgBooks, kb, Number.isFinite(kb), hasNoun);
+      let score = st.cin;
+      out.push({
+        ...rep, kind: head.kind, dialect: head.kind === "dialect", tagFamily: head.kind === "tags",
+        stats: st, occ, score, speechShare: speechShare(this.docs, occ),
         cluster: { ...rep.cluster, members: [...new Set(members.flatMap((m) => m.cluster.members))] },
-        variants: members.length > 1 ? members.map((m) => ({ key: m.key, rendering: renderKey(m.key), count: m.occ.length })).sort((x, y) => y.count - x.count) : [],
-      };
-      out.push(merged);
+        variants: members.map((m) => ({ key: m.key, rendering: renderKey(m.key), count: m.occ.length, note: m.kind === "orthography" ? this.spellingNote(m.template!) : undefined })),
+      });
+      void score;
+    }
+    // spelling preferences are usually the publisher's: below the habits unless the lift is extreme
+    for (const c of out) {
+      if (c.kind !== "orthography") continue;
+      const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N) : 0;
+      if (typ < this.opts.orthographyExtreme) c.score -= this.opts.orthographyDemotion;
     }
     out.sort((a, b) => b.score - a.score);
-    // display floor: ×displayMinTypical in a typical book and ×displayMinLift in ~80 % of the books
+    // display floor on each entry's own (union) numbers
     const floor = Math.log(this.opts.displayMinLift);
-    const N = this.bg.header.nTokens;
     const kept = out.filter((c) => {
+      if (!Number.isFinite(c.score)) return false;
       const robust = c.stats ? c.stats.robust : this.cinRobust[c.cluster.head];
       const i = this.pool[c.cluster.head];
       const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N) : typicalLift(this.bookCounts(c.cluster.head), this.E, this.bg.C[i], N);
@@ -767,6 +836,42 @@ export class Session {
     return this.lastCinnamon;
   }
 
+  /**
+   * A spelling choice: a content word with a US/UK or archaic alternate that is common in the
+   * background too (both ≥ 20 hits, the alternate ≥ 25 % of the pair), which the author prefers.
+   */
+  spelling(t: Template): { w: string; alt: string; author: number; authorAlt: number; bg: number; bgAlt: number } | null {
+    for (const s of t.slots) {
+      if (s.k !== "lit") continue;
+      const w = symbols.str[s.sym];
+      if (!/^\p{L}+$/u.test(w) || FUNCTION_WORDS.has(w) && !["toward", "towards", "among", "amongst", "while", "whilst"].includes(w)) continue;
+      const own = this.wordCounts(w);
+      for (const alt of spellingAlternates(w)) {
+        if (alt.includes(" ")) continue;
+        const other = this.wordCounts(alt);
+        if (own.bg < 20 || other.bg < 20 || other.bg < 0.25 * (own.bg + other.bg)) continue;
+        if (own.author < 4 * Math.max(1, other.author)) continue; // a clear preference
+        return { w, alt, author: own.author, authorAlt: other.author, bg: own.bg, bgAlt: other.bg };
+      }
+    }
+    return null;
+  }
+
+  spellingNote(t: Template): string | undefined {
+    const sp = this.spelling(t);
+    return sp ? `${sp.w} ${sp.author} vs ${sp.alt} ${sp.authorAlt} (background ${sp.bg} vs ${sp.bgAlt})` : undefined;
+  }
+
+  /** Author and background counts of a single word. */
+  wordCounts(w: string): { author: number; bg: number } {
+    const [h1, h2] = wordHashes(symbols.id(w));
+    const i = this.bg.lookup(h1, h2);
+    if (i < 0) return { author: 0, bg: 0 };
+    let a = 0;
+    for (const c of this.counts) a += c[i];
+    return { author: a, bg: this.bg.C[i] };
+  }
+
   /** An inverted dialogue tag: a quote slot directly followed by a verb (", " remarked", "" declared the"). */
   isDialogueTag(t: Template): boolean {
     const o = t.occ[0];
@@ -774,6 +879,7 @@ export class Session {
     const d = this.docs[o.doc];
     for (let i = 0; i + 1 < t.slots.length; i++) {
       const a = t.slots[i], b = t.slots[i + 1];
+      if (a.k === "lit" && /\p{L}/u.test(symbols.str[a.sym]) && symbols.str[a.sym] !== BOUNDARY) return false; // "Well!" said, "my dear," said: the words lead
       if (a.k !== "lit" || symbols.str[a.sym] !== '"') continue;
       if (b.k === "abs" && symbols.str[b.sym] === "VERB") return true;
       if (b.k === "lit") {
@@ -813,7 +919,7 @@ export class Session {
    * patterns (rare-ish) are collected completely up to 2500 per book, so template extension
    * needs no second pass.
    */
-  prefetch(variants: readonly Variant[], k = this.opts.topK, kFor: Partial<Record<Variant, number>> = {}): void {
+  prefetch(variants: readonly Variant[], k = this.opts.topK, kFor: Partial<Record<Variant, number>> = {}, onDoc?: (done: number, total: number) => void): void {
     const want = new Set<number>();
     const cin = new Set<number>();
     for (const v of variants) {
@@ -824,7 +930,7 @@ export class Session {
       }
     }
     const def = Math.max(20, Math.ceil(this.opts.occCap / this.n));
-    this.collectOccurrences(want, (s) => (cin.has(s) ? Math.max(def, 2500) : def));
+    this.collectOccurrences(want, (s) => (cin.has(s) ? Math.max(def, 2500) : def), onDoc);
   }
 
   // ---- redundancy clustering ---------------------------------------------------------------

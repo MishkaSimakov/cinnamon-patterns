@@ -57,6 +57,12 @@ export interface PatternReport {
   typicalLift?: number;
   /** 0.3: share of the matches inside quoted dialogue (paragraph quote parity) */
   speechShare?: number;
+  /** 0.4: habit | dialect | tags | orthography (spelling preference, usually the publisher's) */
+  kind?: "habit" | "dialect" | "tags" | "orthography";
+  /** 0.4: background count behind the lift (an upper bound for long templates and groups' estimate) */
+  bgHits?: number;
+  /** 0.4: bgHits < 5: the lift is unstable; display "almost absent in general English (n hits in 162 books)" */
+  bgRare?: boolean;
   /** key of the lattice pattern the template was grown from (equals key when not extended) */
   baseKey?: string;
   /** extension steps applied (left, right, gapfill, specialise) */
@@ -79,7 +85,10 @@ export interface Report {
   fingerprint?: PatternReport[];
 }
 
-const ENGINE = "cinnamon-engine 0.3";
+const ENGINE = "cinnamon-engine 0.4";
+
+/** Below this many background hits a lift is not quoted as a number. */
+export const BG_RARE = 5;
 
 
 
@@ -88,7 +97,8 @@ export function buildReport(session: Session, variant: Variant = session.opts.va
   session.progress("report", 0);
   if (variant === "cinnamon" && session.opts.fingerprintK > 0) {
     // one pass over the texts for both rankings' first clustering scans
-    session.prefetch(["cinnamon", "fingerprint"], session.opts.topK, { cinnamon: Math.ceil(k * 1.6), fingerprint: session.opts.fingerprintK });
+    session.prefetch(["cinnamon", "fingerprint"], session.opts.topK, { cinnamon: Math.ceil(k * 1.6), fingerprint: session.opts.fingerprintK },
+      (done, total) => session.progress("report", 0.1 * (done / Math.max(1, total))));
   }
   session.progress("report", 0.1);
   const patterns = variant === "cinnamon" ? cinnamonPatterns(session, k) : latticePatterns(session, variant, k);
@@ -151,8 +161,14 @@ export function cinnamonPatterns(session: Session, k: number): PatternReport[] {
     const fillers = fillersOf(session.docs, cc.template);
     let key = cc.key, rendering = renderKey(cc.key);
     // group renderings lead with the representative (whose numbers the entry shows)
-    const lead = [cc.variants.find((v) => v.key === cc.key), ...cc.variants.filter((v) => v.key !== cc.key)].filter((v): v is { key: string; rendering: string; count: number } => !!v);
-    if (cc.dialect && cc.variants.length > 1) {
+    const lead = [cc.variants.find((v) => v.key === cc.key), ...cc.variants.filter((v) => v.key !== cc.key)].filter((v): v is { key: string; rendering: string; count: number; note?: string } => !!v);
+    if (cc.kind === "orthography") {
+      // spelling preferences (toward, gray, center): usually the publisher's house style
+      fam = "O";
+      const forms = lead.length ? lead : [{ key: cc.key, rendering: renderKey(cc.key), count: cc.occ.length }];
+      key = "O:" + forms.slice(0, 4).map((v) => v.key.slice(2)).join(" | ");
+      rendering = "spelling: " + forms.slice(0, 3).map((v) => v.rendering).join(" · ");
+    } else if (cc.dialect && cc.variants.length > 1) {
       // one entry for the author's eye-dialect; the forms are the variant fillers
       fam = "D";
       key = "D:" + lead.slice(0, 4).map((v) => v.key.slice(2)).join(" | ");
@@ -166,7 +182,7 @@ export function cinnamonPatterns(session: Session, k: number): PatternReport[] {
     if (cc.variants.length > 1) {
       fillers.unshift({
         slot: "variant", position: -1, distinct: cc.variants.length,
-        top: cc.variants.slice(0, 8).map((v) => ({ text: v.rendering, count: v.count })),
+        top: cc.variants.slice(0, 8).map((v) => ({ text: v.note ? `${v.rendering} — ${v.note}` : v.rendering, count: v.count })),
       });
     }
     const out: PatternReport = {
@@ -200,6 +216,9 @@ export function cinnamonPatterns(session: Session, k: number): PatternReport[] {
       },
       typicalLift: round(typicalLift(st.counts, session.E, st.bgCount, N), 2),
       speechShare: round(cc.speechShare, 3),
+      kind: cc.kind ?? "habit",
+      bgHits: Math.round(st.bgCount),
+      bgRare: st.bgCount < BG_RARE,
       baseKey: session.keys[h],
       extendedBy: cc.steps,
       ratioIsLowerBound: !st.bgExact,
@@ -282,6 +301,8 @@ function latticeEntry(session: Session, s: number, members: number[], variant: V
       examples: examples(session, s, session.opts.examples),
       typicalLift: round(typicalLift(counts, session.E, bg.C[i], N), 2),
       speechShare: round(occSpeech(session, s), 3),
+      bgHits: bg.C[i],
+      bgRare: bg.C[i] < BG_RARE,
     };
   }
 }
@@ -405,13 +426,15 @@ export function reportMarkdown(r: Report, title = "Cinnamon expressions"): strin
   lines.push(`Scoring: \`${r.variant}\` · ${r.books.length} books · ${r.books.reduce((a, b) => a + b.tokens, 0).toLocaleString("en")} tokens · background ${r.background.books} books, ${r.background.tokens.toLocaleString("en")} tokens`, "");
   lines.push("| # | pattern | × typical book | × pooled | books | in dialogue | score |", "|---|---|---|---|---|---|---|");
   for (const p of r.patterns) {
-    lines.push(`| ${p.rank} | \`${p.rendering.replace(/\|/g, "\\|")}\` | ${p.typicalLift !== undefined ? "×" + p.typicalLift.toFixed(1) : ""} | ${p.ratioIsLowerBound ? "≥" : ""}×${p.ratio.toFixed(1)} | ${p.booksWith}/${p.nBooks} | ${p.speechShare !== undefined ? Math.round(p.speechShare * 100) + " %" : ""} | ${p.score.toFixed(3)} |`);
+    lines.push(`| ${p.rank} | \`${p.rendering.replace(/\|/g, "\\|")}\` | ${p.bgRare ? `almost absent (${p.bgHits} hits)` : p.typicalLift !== undefined ? "×" + p.typicalLift.toFixed(1) : ""} | ${p.ratioIsLowerBound ? "≥" : ""}×${p.ratio.toFixed(1)} | ${p.booksWith}/${p.nBooks} | ${p.speechShare !== undefined ? Math.round(p.speechShare * 100) + " %" : ""} | ${p.score.toFixed(3)} |`);
   }
   lines.push("");
   for (const p of r.patterns) {
     lines.push(`## ${p.rank}. \`${p.rendering}\``, "");
     lines.push(`×${p.ratio.toFixed(2)} vs background (${p.authorPerMillion} vs ${p.backgroundPerMillion} per million tokens; background books ${p.backgroundBooks}) · in ${p.booksWith}/${p.nBooks} books · family ${p.family}`);
-    if (p.typicalLift !== undefined) lines.push(`In a typical book ×${p.typicalLift} more often than in the background${p.speechShare !== undefined ? ` · ${Math.round(p.speechShare * 100)} % inside dialogue` : ""}`);
+    if (p.bgRare) lines.push(`Almost absent in general English (${p.bgHits} hits in ${r.background.books} background books)${p.speechShare !== undefined ? ` · ${Math.round(p.speechShare * 100)} % inside dialogue` : ""}`);
+    else if (p.typicalLift !== undefined) lines.push(`In a typical book ×${p.typicalLift} more often than in the background${p.speechShare !== undefined ? ` · ${Math.round(p.speechShare * 100)} % inside dialogue` : ""}`);
+    if (p.kind === "orthography") lines.push("Spelling preference: often the publisher's house style rather than the author's.");
     if (p.cinnamon) lines.push(`Robust lift ×${p.cinnamon.robustLift.toFixed(1)} (held in ~80 % of books) · median ${p.cinnamon.medianPer100kWords} per 100k words${p.ratioIsLowerBound ? " · background count bounded: ratio is a lower bound" : ""}`);
     for (const f of p.fillers ?? []) lines.push(`Fillers of \`${f.slot}\` (${f.distinct} distinct): ${f.top.map((t) => `${t.text} (${t.count})`).join(", ")}`);
     if (p.members.length) lines.push(`Also covers: ${p.members.slice(0, 6).map((m) => "`" + m + "`").join(", ")}`);
