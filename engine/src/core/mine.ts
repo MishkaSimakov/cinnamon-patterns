@@ -47,6 +47,9 @@ export interface AnalyzeOptions {
   extendMinShare: number; // a template extension keeps at least this share of the matches
   extendMaxLen: number; // longest template (tokens; 0 disables extension)
   fingerprintK: number; // fingerprint (hybrid) patterns added to a cinnamon report
+  punctMinBgRate: number; // punctuation-only patterns need this background rate (per token) to be cinnamon
+  /** progress callback: stage name and fraction done in [0, 1] (browser workers) */
+  onProgress?: (stage: string, fraction: number) => void;
 }
 
 export const DEFAULT_OPTIONS: AnalyzeOptions = {
@@ -74,6 +77,7 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   extendMinShare: 0.4,
   extendMaxLen: 8,
   fingerprintK: 20,
+  punctMinBgRate: 5e-5,
 };
 
 export interface Occurrences {
@@ -88,6 +92,12 @@ export interface CinnamonCluster {
   stats: TemplateStats | null;
   steps: string[]; // extension operations applied to the head
   key: string;
+}
+
+/** True when every slot of a key is punctuation or the sentence marker (gap allowed). */
+export function isPunctOnly(key: string): boolean {
+  const toks = key.slice(2).split(" ").filter((t) => t !== "…" && t !== "<s>");
+  return toks.length > 0 && toks.every((t) => /^[^\p{L}\p{N}]+$/u.test(t));
 }
 
 function cinOf(c: CinnamonCluster, s: Session): number {
@@ -161,6 +171,12 @@ export class Session {
     return r;
   }
 
+  /** Report progress to opts.onProgress (stage, fraction in [0, 1]). */
+  progress(stage: string, fraction: number): void {
+    this.opts.onProgress?.(stage, Math.max(0, Math.min(1, fraction)));
+  }
+
+  /** The four mining steps; each can also be called on its own (count → prefilter → chunks → score). */
   run(): this {
     this.time("count", () => this.countPass());
     this.time("prefilter", () => this.prefilterAndPool());
@@ -170,7 +186,7 @@ export class Session {
   }
 
   // ---- pass 1: per-book counts of every background-table pattern -------------------------
-  private countPass() {
+  countPass() {
     const bg = this.bg;
     const size = bg.size;
     this.counts = this.docs.map(() => new Uint32Array(size));
@@ -182,6 +198,7 @@ export class Session {
     const lat = bg.header.lattice;
     const wantUnatt = this.opts.unattested > 0;
     this.docs.forEach((doc, d) => {
+      this.progress("count", d / this.n);
       const cnt = this.counts[d];
       const fd = this.firstDoc, fs = this.firstStart, fe = this.firstEnd, so = this.specOf, cm = this.capMid;
       const flags = doc.flags;
@@ -212,7 +229,9 @@ export class Session {
   }
 
   // ---- candidate generator + book-level scores + pool selection -----------------------------
-  private prefilterAndPool() {
+  prefilterAndPool() {
+    this.progress("count", 1);
+    this.progress("prefilter", 0);
     const { bg, n, opts } = this;
     const minBooks = Math.min(n, opts.minBooks);
     const p = opts.params;
@@ -243,6 +262,9 @@ export class Session {
       const rateA = tot / totalE;
       const zproxy = 1 - Math.exp(-rateA * this.L) - bg.Dc[i] / Math.max(1, bg.header.nChunks);
       const cb = cinnamonBook(x, this.E, bg.C[i], N, opts.cinnamon);
+      // punctuation-only patterns rare in the background are transcription artefacts (nested
+      // quotes, bracket styles), not habits; common marks (";", "—", ", —") stay eligible
+      if (cb.ok && isPunctOnly(key) && mu < opts.punctMinBgRate) cb.ok = false;
       cand.push(i);
       bookScores.push({ ...s, zproxy, cin: cb.ok && !isName ? cb.robust : -Infinity, cinOk: cb.ok, cinCov: cb.coverage, cinMed: cb.medianRate });
     }
@@ -333,7 +355,7 @@ export class Session {
   }
 
   // ---- pass 2: chunk counts for pool patterns ---------------------------------------------
-  private chunkPass() {
+  chunkPass() {
     const L = this.L;
     const base = new Int32Array(this.n + 1);
     const cdoc: number[] = [], ce: number[] = [];
@@ -358,7 +380,9 @@ export class Session {
     const P = this.pool.length;
     const cc = (this.chunkCounts = new Uint16Array(P * T));
     const bg = this.bg, poolOf = this.poolOf, lat = bg.header.lattice;
+    this.progress("prefilter", 1);
     this.docs.forEach((doc, d) => {
+      this.progress("chunks", d / this.n);
       const full = Math.floor(doc.exposure / L);
       const b0 = base[d];
       const widx = doc.widx;
@@ -378,7 +402,7 @@ export class Session {
     });
   }
 
-  private scoreChunks() {
+  scoreChunks() {
     const P = this.pool.length, T = this.nChunks;
     const bg = this.bg, p = this.opts.params;
     const cc = this.chunkCounts!;
@@ -386,7 +410,9 @@ export class Session {
     const nc = Math.max(1, bg.header.nChunks);
     const mu0 = 1 / bg.header.nTokens;
     this.perBookAuc = new Array(P);
+    this.progress("chunks", 1);
     for (let s = 0; s < P; s++) {
+      if (s % 2000 === 0) this.progress("score", s / P);
       const i = this.pool[s];
       const y = cc.subarray(s * T, (s + 1) * T);
       const r = chunkLevelScores(
@@ -557,6 +583,7 @@ export class Session {
     return {
       docs: this.docs, bg: this.bg, E: this.E, L: this.L, cp: this.opts.cinnamon,
       minShare: this.opts.extendMinShare, maxLen: this.opts.extendMaxLen, maxSteps: 6,
+      punctMinBgRate: this.opts.punctMinBgRate,
     };
   }
 

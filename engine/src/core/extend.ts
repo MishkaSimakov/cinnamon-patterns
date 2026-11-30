@@ -92,6 +92,7 @@ export interface ExtendContext {
   minShare: number; // an extension keeps at least this share of the current occurrences
   maxLen: number; // max template length in tokens (gap counts as one)
   maxSteps: number;
+  punctMinBgRate?: number;
 }
 
 /** Per-book counts, background bound, within-author penalty and cinnamon score. */
@@ -129,6 +130,8 @@ export function templateStats(ctx: ExtendContext, t: Template, seedBg: { count: 
   const kw = kruskalEpsilon2(y, chunkDoc, n);
   const N = ctx.bg.header.nTokens;
   const cb = cinnamonBook(counts, ctx.E, bgCount, N, ctx.cp);
+  const punctOnly = t.slots.every((sl) => sl.k === "gap" || (sl.k === "lit" && (symbols.str[sl.sym] === BOUNDARY || /^[^\p{L}\p{N}]+$/u.test(symbols.str[sl.sym]))));
+  if (punctOnly && bgCount / N < (ctx.punctMinBgRate ?? 0)) cb.ok = false;
   return {
     counts, bgCount, bgExact: exact, bgBooks, kw, cin: cinnamonScore(cb, kw, ctx.cp) - readabilityPenalty(t.slots), robust: cb.robust,
     coverage: cb.coverage, medianRate: cb.medianRate,

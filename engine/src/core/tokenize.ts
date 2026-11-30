@@ -48,7 +48,7 @@ function nlp(): Nlp {
 }
 
 /** Version of the token stream; stored in background models built with it. */
-export const TOKENIZER_VERSION = 2;
+export const TOKENIZER_VERSION = 3;
 
 /**
  * Same-length text normalisation applied before tagging (offsets stay valid). Removes Gutenberg
@@ -112,6 +112,7 @@ export function tokenize(name: string, text: string): Doc {
   let nSent = 0;
   let blockStart = 0;
   const bSym = symbols.id(BOUNDARY);
+  const quoteSym = symbols.id('"');
   while (blockStart < norm.length) {
     let blockEnd = Math.min(norm.length, blockStart + BLOCK);
     if (blockEnd < norm.length) {
@@ -162,6 +163,12 @@ export function tokenize(name: string, text: string): Doc {
         tokCe.push(blockStart + starts[i]);
       }
       const info = surface(v);
+      // nested quotation (“‘You …’”): after unifying quote marks, a quote directly after a quote
+      // is the same boundary written twice — keep one token
+      if (info.lit === quoteSym && tokLit.length && tokLit[tokLit.length - 1] === quoteSym) {
+        tokCe[tokCe.length - 1] = blockStart + starts[i] + v.length;
+        continue;
+      }
       let flags = info.flags;
       let tag = tags[i] ?? "X";
       if (flags & F_PUNCT) tag = "PUNCT";
