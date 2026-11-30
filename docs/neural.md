@@ -34,7 +34,7 @@ classic authors; the mid-century authors were added later and are not part of th
 statistical engine adopted the same normalisation.
 
 **Labels.** One 23-way softmax: 22 target authors plus "background". The background class makes
-"author vs general English" part of the decision, and one shared model is much cheaper than 22
+"author vs the background" part of the decision, and one shared model is much cheaper than 22
 binary ones.
 
 **Model.** `FacebookAI/roberta-base`, mean-pooled, fp16 on a T4 GPU. Its byte-level BPE keeps case,

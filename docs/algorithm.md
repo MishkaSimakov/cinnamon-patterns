@@ -79,7 +79,7 @@ counts, gzipped.
 | model | built from | tokens | patterns | gzipped |
 |---|---|---|---|---|
 | `background-v4` (classic) | 162 books by 134 authors born 1752–1892 | 18,278,690 | 1,188,028 | 7,904,999 B |
-| `background-mid-v1` (mid-century) | 526 texts by 312 authors born 1893–1940, mostly 1925–1970 magazine fiction | 17,704,588 | 1,080,954 | 7,160,145 B |
+| `background-mid-v1` (mid-century) | 526 texts by 312 authors born 1893–1940, mostly 1925–1970 magazine fiction; science fiction is about two-thirds of the texts but a third of the words | 17,704,588 | 1,080,954 | 7,160,145 B |
 
 **How good is the approximation.** An exact recount of 3000 listed patterns over the background
 books reproduces C and D_b exactly. The NB model of a book's count differs from the empirical
@@ -117,7 +117,7 @@ bound instead.
 - **Robust lift.** R = the 20th percentile of ℓ_1..ℓ_n (linear interpolation): a lift that holds in
   about 80 % of the books. A pattern concentrated in one series has a low ℓ_b in the other books,
   so R stays low. This is the ranking basis.
-- **Floors.** Present in at least 75 % of the books; median per-book rate at least 2.5 · 10⁻⁵ per
+- **Floors.** Present in at least 75 % of the books (of the text units, for short stories, §6); median per-book rate at least 2.5 · 10⁻⁵ per
   token (about 3 per 100k words). Punctuation-only patterns also need a background rate of at least
   50 per million (this removes bracket and nested-quote artefacts but keeps `;` and `—`). Bare
   numbers never qualify.
@@ -148,7 +148,7 @@ has robust ×5.7 but typical ×144.
 
 When the background evidence is thin, the multiplier rests on the pseudo-count. If the background
 has fewer than 10 hits, or the typical lift is ×100 or more on fewer than 25 hits (`bgRare`), the
-site writes "almost absent in general English (n hits)" instead of a number. Templates whose
+site writes "almost absent in the background (n hits)" instead of a number. Templates whose
 background count is only an upper bound (§7) show "≥".
 
 ### 5.3 Display floors and weaker entries
@@ -162,7 +162,7 @@ entries; Poul Anderson has one strong entry and nine weaker ones. Every classic 
 ### 5.4 Fingerprint (attribution ranking)
 
 `scoring.ts`. The question: which patterns let an attacker tell an unseen passage of this author
-from general English, while telling the author's books apart as badly as possible? The background
+from the background (standing in for the general English of its period), while telling the author's books apart as badly as possible? The background
 distributions are the NB models of §3.
 
 - `chunkauc`: for each book, the mean over its chunks of F_bg(y), where F_bg is a hurdle model of a
@@ -196,7 +196,9 @@ lift, median rate, typical lift). With U = min(20,000 tokens, author's tokens / 
 - shorter texts are pooled, in input order, into units of at least U tokens;
 - a last, under-filled bin joins the previous bin of short texts.
 
-Per-text counts and "in k/n books" are still reported per text. Classic novels are unaffected.
+Per-text counts and "in k/n books" are still reported per text, so an entry can pass the 75 %
+coverage floor on units while showing less than 75 % of the texts: Howard's *bestial* is in 21 of
+his 33 texts. Classic novels are unaffected.
 Against the mid-century background, Robert E. Howard kept 3 entries above the floors without units
 and more than 15 with them.
 
@@ -340,7 +342,7 @@ Means over runs, K = 30, AUC on 1000-token chunks.
 | habits + subject | 0.894 | 0.850 | 0.980 | 0.024 | 0.855 | 0.755 | 0.083 | 0.939 / 0.907 |
 | subject only | 0.712 | 0.655 | 0.834 | 0.222 | 0.698 | 0.610 | 0.223 | 0.720 / 0.737 |
 
-Series habits per run (engine 0.5): Barsoom 0.958, Oz 0.949, Holmes 0.796, Barsetshire 0.894,
+Series habits per run (engine 0.5; Tom Sawyer is 0.622 on engine 0.6): Barsoom 0.958, Oz 0.949, Holmes 0.796, Barsetshire 0.894,
 Cthulhu 0.969, Tom Sawyer 0.623. Engine 0.6 changed classic results only through the pooling of
 Lovecraft's stories, which lowered the Cthulhu worst-book AUC from 0.961 to 0.789.
 
@@ -363,7 +365,8 @@ them: 0.93 leakage for habits): held-out AUC / leakage is ratio 0.803 / 0.711, B
 Mid-century held-out per author (habits): Dick 0.938, Bradbury 0.927, Howard 0.960, Leiber 0.756,
 Piper 0.919, Anderson 0.801, Silverberg 0.811, Smith 0.958, Harrison 0.832, Herbert 0.874. Series
 transfer (habits): Conan 0.901, Lensman 0.898, Terro-Human 0.905, no leakage in any. Mined on the
-Conan stories, Howard's top habits are *the black*, *bestial*, *grim* and *writhing*.
+Conan stories, Howard's top habits are *the black* (pulp-era racial description, shown as found),
+*bestial*, *grim* and *writhing*.
 
 **Reading the tables.** Zeta is the strongest raw detector in both eras, but a quarter to a third of
 its top 30 leaks in some setting. The habits list is within 2–5 AUC points of it, leaks far less,
@@ -378,7 +381,7 @@ In the browser (headless Chromium, through the live site, engine 0.3), 12 Conan 
 
 ## 13. Known weaknesses
 
-- **Register shifts.** Mined on the Tom Sawyer books, every method transfers badly (habits 0.623):
+- **Register shifts.** Mined on the Tom Sawyer books, every method transfers badly (habits 0.622):
   the series is narrated in Huck's dialect, so it is a register rather than a topic, and the
   within-author penalty cannot see it because all mining books share it.
 - **Edition effects.** Punctuation and spelling follow the edition. Spelling preferences are

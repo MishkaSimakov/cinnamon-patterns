@@ -7,11 +7,14 @@ Gutenberg books it occurs 7 times:
 
 **Edgar Rice Burroughs never spends the rest of the day; he spends *the balance of* it**, in all 14
 books, 40 times as often as the background: "during the balance of the trip" (*The Return of
-Tarzan*). **Trollope** writes *might probably* in 10 of 11 books, a phrase almost absent elsewhere
-(8 hits in 162 books): "no conduct which he might probably have to forget" (*Barchester Towers*).
+Tarzan*). **Trollope** writes *might probably* in 10 of 11 books, a phrase almost absent in the
+background (8 hits in 162 books): "no conduct which he might probably have to forget" (*Barchester Towers*).
 
 These are **cinnamon expressions**: words, phrases, gapped templates and punctuation habits that an
-author uses far more than general English does, in nearly every book rather than in one series.
+author uses far more often than a background corpus does, in nearly every book rather than in one
+series. The background is a few hundred Gutenberg books by other authors of the same era (162 novels
+and essays for the classic authors, 526 magazine stories for the mid-century ones). It stands in
+for the general English of the period; it is not all of English.
 
 - **Gallery:** lists with example fragments for 22 classic authors
   (https://mishkasimakov.github.io/cinnamon-patterns/) and 10 mid-century ones, from Philip K. Dick
@@ -64,12 +67,13 @@ One TypeScript engine (`engine/`) serves the Node CLI, the Kaggle experiments an
    author's books (Kruskal–Wallis effect size), and by a penalty for words that clump into scenes.
    **Floors:** present in at least 75 % of the books, with a median rate of at least 3 per 100k
    words.
-4. **Short stories** are pooled, in order, into units of about 20,000 tokens before these per-book
-   statistics, because a 3,000-word story cannot show a habit used once per 20,000 words. The site
-   still reports coverage per text ("in 21/33 books").
+4. **Short stories** under about 20,000 tokens are pooled, in order, into units of about 20,000
+   tokens before these per-book statistics, including the 75 % coverage test, because a
+   3,000-word story cannot show a habit used once per 20,000 words. The site still reports coverage
+   per text, so Howard's *bestial* passes the floor on units yet shows "in 21/33 books".
 5. **Display number.** "×N" is the **typical lift**: the author's rate in a typical (median) book
    divided by the background rate. When the background has fewer than 10 hits, or a ×100+ lift rests
-   on fewer than 25, the site writes **"almost absent in general English (n hits)"** instead of a
+   on fewer than 25, the site writes **"almost absent in the background (n hits)"** instead of a
    number. A list shows entries with a typical lift of at least ×4 and a robust lift of at least ×2.
    When fewer than 10 entries pass, weaker ones (robust ×1.5, typical ×2.5) fill it and are marked
    **"weaker"**.
@@ -94,12 +98,12 @@ lists are dominated by *be*, *that* and *to*, so the site shows it as a toggle.
 
 ## Eras and backgrounds
 
-"Far more than general English" depends on which English. There are two backgrounds:
+"Far more often than the background" depends on which background. There are two:
 
 | background | texts | era | use it for |
 |---|---|---|---|
 | **classic** (`background-v4`) | 162 Gutenberg books (18.3M tokens) by 134 authors born 1752–1892 | roughly 1800–1930 novels | 19th- and early 20th-century prose |
-| **mid-century** (`background-mid-v1`) | 526 texts by 312 authors (17.7M tokens) born 1893–1940, mostly magazine fiction | roughly 1925–1970 | pulp and mid-century fiction, early science fiction |
+| **mid-century** (`background-mid-v1`) | 526 texts by 312 authors (17.7M tokens) born 1893–1940, mostly magazine fiction; science fiction is about two-thirds of the texts but a third of the words | roughly 1925–1970 | pulp and mid-century fiction, early science fiction |
 
 Pick the background of the author's era. Against the wrong one, the list fills with era vocabulary.
 Frank Herbert's five public-domain stories against the classic background show *we've* (first, ×12),
@@ -157,7 +161,7 @@ author's unseen books against unseen background books and other authors' unseen 
 | subject matter | 0.747 | 0.774 | 39.5 % | 32.8 % | 0.835 | 5.6 % |
 
 Herbert has only 5 stories, so his held-out run mines 2–3 of them and every pattern is concentrated
-in one: 93 % leakage for every list. The other columns leave him out.
+in one: 93–100 % leakage for every list. The other columns leave him out.
 
 What the tables say:
 
@@ -178,8 +182,9 @@ What the tables say:
 
 ### Audit of the lists
 
-An independent read-through classified every entry of the 22 classic top-20 lists by hand. On
-engine 0.3 (435 entries):
+An LLM-assisted classification sorted every entry of the 22 classic top-20 lists into the classes
+below, and its calls were spot-checked with per-book grep counts against the raw texts. It had one
+annotator and no agreement measure. On engine 0.3 (435 entries):
 
 | class | share |
 |---|---|
@@ -202,7 +207,9 @@ engine 0.3 (435 entries):
 
 ### Findings
 
-×N = typical lift. All quotes were checked verbatim against the texts.
+×N = typical lift: in a typical book of the author, N times as often as in the background. "Almost
+absent" means fewer than 10 hits in the background. All quotes were checked verbatim against the
+texts.
 
 **Classic authors** (against the classic background):
 
@@ -212,7 +219,7 @@ engine 0.3 (435 entries):
 | Anthony Trollope | *might probably* | almost absent (8 hits) | 10/11 | "no conduct which he might probably have to forget" (*Barchester Towers*) |
 | Anthony Trollope | *and … also that* | ×25 | 11/11 | "and she knew also that it would not come now" (*Orley Farm*) |
 | Joseph Conrad | *immobility* | almost absent (13 hits) | 10/10 | "this immobility of his surroundings seemed to him a cold rebuke" (*An Outcast of the Islands*) |
-| George Eliot | *a sense that* | ×42 | 8/8 | "with a sense that words were scantier than thoughts" (*Middlemarch*) |
+| George Eliot | *sense that* (also *the / a sense that*) | ×42 | 8/8 | "with a sense that words were scantier than thoughts" (*Middlemarch*) |
 | Edgar Rice Burroughs | *the balance of* (= the rest of) | ×40 | 14/14 | "The balance of the night the apes sat huddled close to one another for warmth" (*The Beasts of Tarzan*) |
 | Edgar Rice Burroughs | `in an NOUN to VERB` (effort, attempt) | ×33 | 13/14 | "who had died in an effort to save her" (*The Mucker*) |
 | Henry James | *she presently / he presently* | ×34 / ×28 | 10/10 | "Yes," she presently said, "I think it's a great deal." (*The Golden Bowl*) |
@@ -226,15 +233,19 @@ engine 0.3 (435 entries):
 
 | author | expression | ×N | books | quote |
 |---|---|---|---|---|
-| Robert E. Howard | *bestial* | ×46 | 21/33 | "it sounded like some bestial creature speaking with human words" (*Black Hound of Death*, not a Conan story) |
+| Robert E. Howard | *bestial* | ×46 | 21/33¹ | "it sounded like some bestial creature speaking with human words" (*Black Hound of Death*, not a Conan story) |
 | Robert E. Howard | *grim* | ×9 | 30/33 | "set high amid the grim black crags of the fetish hills" (*The Moon of Skulls*) |
 | Philip K. Dick | *murmured.* (a sentence ending on it) | ×18 | 10/11 | "It looks real," he murmured. (*The Defenders*) |
 | Philip K. Dick | *There was silence.* | ≥×90 | 10/11 | "There was silence." (*Second Variety*) |
 | E. E. "Doc" Smith | *instantaneously* | ×53 | 17/18 | "The projection vanished instantaneously" (*The Skylark of Valeron*) |
 | Frank Herbert | sentence-initial *Presently,* | ×71 | 5/5 | "Presently, the door opened." (*Try to Remember!*) |
 
-Howard's list has no Conan vocabulary, although 11 of his 33 texts are Conan stories: *the black*,
-*bestial*, *grim*, *slew · slay*, *writhing*. Herbert's *Presently,* is ×40 against the classic
+¹ Howard's 33 texts are mostly short stories. For the coverage test they are pooled into units of
+about 20,000 tokens, and *bestial* is present in at least 75 % of the units; the column counts
+texts.
+
+Howard's list has no Conan vocabulary, although 11 of his 33 texts are Conan stories: *the black*
+(pulp-era racial description, shown as found), *bestial*, *grim*, *slew · slay*, *writhing*. Herbert's *Presently,* is ×40 against the classic
 background and ×71 against his own era: it is his, not his period's.
 
 Typical lifts are not comparable across authors: they depend on book length and on the background.
@@ -284,8 +295,10 @@ to recognise the book within the author, and its attributions were meant to prop
 
 ## Related work
 
-The project is **Blatt's cinnamon words generalised to constructions, with a principled Fremen
-guard**. Every ingredient exists; the combination does not seem to.
+The project is **Blatt's cinnamon words generalised to constructions, with a Fremen guard**. Every
+ingredient exists; the combination does not seem to. The closest precedent is Egbert & Biber's
+text-dispersion keyness (2019), which requires a keyword to be key across many texts rather than in
+the pooled corpus.
 
 - **Blatt (2017)**: ratio against COHA, with "in half the books" and "not a proper noun" rules.
   Single words; the half-the-books rule is a weak guard ([review](https://themillions.com/2017/05/mixed-methodology-on-nabokovs-favorite-word-is-mauve-by-ben-blatt.html)).
@@ -306,9 +319,11 @@ guard**. Every ingredient exists; the combination does not seem to.
   regexes for *not X, but Y*, in the browser with wink. This project mines such templates
   automatically, for any construction.
 
-New here, as far as a literature survey found: ranking gapped and POS-abstracted templates by
-consistency across an author's books, the two-sided membership-inference objective, and series as
-negative controls. It is not a new attribution method: Zeta remains as good a detector.
+So is this keyness plus a dispersion filter? Largely, yes. What it adds: the units are gapped and
+POS-abstracted constructions, shown with fragments, not only words and n-grams; the dispersion test
+is a per-book robust lift (the lift reached in about 80 % of the books) with a penalty for patterns
+that tell the author's books apart, tested against held-out series; and consistent subject matter
+is split from the habits. It is not a new attribution method: Zeta remains as good a detector.
 
 ## Repository
 
@@ -348,9 +363,12 @@ cd engine && pnpm install && pnpm test
 node scripts/bundle.mjs                        # → dist/cinnamon.mjs
 node dist/cinnamon.mjs build-background --data ../data --split ../corpus/split.csv --out bg.bin.gz
 node dist/cinnamon.mjs build-background --data ../data/mid --split ../corpus/mid_split.csv --out bg-mid.bin.gz
-# or take the prebuilt models the site uses:
-gh release download background-v4 --pattern background.bin.gz --output bg.bin.gz
-gh release download background-mid-v1 --pattern background-mid.bin.gz --output bg-mid.bin.gz
+# or take the prebuilt models the site uses (no login needed):
+curl -L -o bg.bin.gz https://github.com/MishkaSimakov/cinnamon-patterns/releases/download/background-v4/background.bin.gz
+curl -L -o bg-mid.bin.gz https://github.com/MishkaSimakov/cinnamon-patterns/releases/download/background-mid-v1/background-mid.bin.gz
+# alternative, with an authenticated GitHub CLI:
+gh release download background-v4 --repo MishkaSimakov/cinnamon-patterns --pattern background.bin.gz --output bg.bin.gz
+gh release download background-mid-v1 --repo MishkaSimakov/cinnamon-patterns --pattern background-mid.bin.gz --output bg-mid.bin.gz
 ```
 
 **Analyse your own texts.** Put one `.txt` file per book or story in a folder (at least 2, 3 or
@@ -401,8 +419,9 @@ spans); stage them with `--extra FILE`. The neural kernels are bundled first; th
 ```sh
 cd engine && pnpm install                      # the site compiles the engine sources
 cd ../site && pnpm install
-gh release download background-v4 --pattern background.bin.gz --dir public          # models, not committed
-gh release download background-mid-v1 --pattern background-mid.bin.gz --dir public
+curl -L -o public/background.bin.gz https://github.com/MishkaSimakov/cinnamon-patterns/releases/download/background-v4/background.bin.gz              # models, not committed
+curl -L -o public/background-mid.bin.gz https://github.com/MishkaSimakov/cinnamon-patterns/releases/download/background-mid-v1/background-mid.bin.gz
+# or: gh release download background-v4 --repo MishkaSimakov/cinnamon-patterns --pattern background.bin.gz --dir public (same for background-mid-v1)
 pnpm dev                                       # http://localhost:5173/cinnamon-patterns/
 pnpm build                                     # → dist/
 node scripts/gallery.ts --from <dir>           # rebuild public/gallery from per-author JSON
