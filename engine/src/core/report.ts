@@ -57,8 +57,11 @@ export interface PatternReport {
   typicalLift?: number;
   /** 0.3: share of the matches inside quoted dialogue (paragraph quote parity) */
   speechShare?: number;
-  /** 0.4: habit | dialect | tags | orthography (spelling preference, usually the publisher's) */
-  kind?: "habit" | "dialect" | "tags" | "orthography";
+  /**
+   * 0.4: habit | dialect | tags | orthography (spelling preference, usually the publisher's);
+   * 0.5: subject (recurring subject matter, in Report.subject)
+   */
+  kind?: "habit" | "dialect" | "tags" | "orthography" | "subject";
   /** 0.4: background count behind the lift (an upper bound for long templates and groups' estimate) */
   bgHits?: number;
   /** 0.4: bgIsRare(bgHits, typicalLift): the lift is unstable; display "almost absent in general English (n hits in 162 books)" */
@@ -83,9 +86,14 @@ export interface Report {
   unattested: { word: string; count: number; booksWith: number; capitalisedShare: number }[];
   /** added in 0.2: the attribution fingerprint (hybrid ranking) next to a cinnamon list */
   fingerprint?: PatternReport[];
+  /**
+   * added in 0.5: recurring subject matter — topical words (things, beings, places; WordNet) used
+   * consistently more than in general English. `patterns` then holds the habits only.
+   */
+  subject?: PatternReport[];
 }
 
-const ENGINE = "cinnamon-engine 0.4";
+const ENGINE = "cinnamon-engine 0.5";
 
 /** Below this many background hits a lift is not quoted as a number. */
 export const BG_RARE = 10;
@@ -103,13 +111,19 @@ export function bgIsRare(bgHits: number, typical: number): boolean {
 export function buildReport(session: Session, variant: Variant = session.opts.variant, k = session.opts.topK): Report {
   const t0 = performance.now();
   session.progress("report", 0);
-  if (variant === "cinnamon" && session.opts.fingerprintK > 0) {
-    // one pass over the texts for both rankings' first clustering scans
-    session.prefetch(["cinnamon", "fingerprint"], session.opts.topK, { cinnamon: Math.ceil(k * 1.6), fingerprint: session.opts.fingerprintK },
+  const split = variant === "cinnamon" && session.opts.subjectSplit;
+  const subjectK = split ? session.opts.subjectK : 0;
+  if (variant === "cinnamon") {
+    // one pass over the texts for every list's first clustering scan
+    const lists: Variant[] = [split ? "habits" : "cinnamon"];
+    if (subjectK > 0) lists.push("subject");
+    if (session.opts.fingerprintK > 0) lists.push("fingerprint");
+    session.prefetch(lists, session.opts.topK, { cinnamon: Math.ceil(k * 1.6), habits: Math.ceil(k * 1.6), subject: Math.ceil(subjectK * 1.6), fingerprint: session.opts.fingerprintK },
       (done, total) => session.progress("report", 0.1 * (done / Math.max(1, total))));
   }
   session.progress("report", 0.1);
   const patterns = variant === "cinnamon" ? cinnamonPatterns(session, k) : latticePatterns(session, variant, k);
+  const subject = subjectK > 0 ? cinnamonPatterns(session, subjectK, "subject") : undefined;
   session.progress("report", 0.75);
   const fingerprint = variant === "cinnamon" && session.opts.fingerprintK > 0
     ? latticePatterns(session, "fingerprint", session.opts.fingerprintK) : undefined;
@@ -142,15 +156,16 @@ export function buildReport(session: Session, variant: Variant = session.opts.va
     unattested,
   };
   if (fingerprint) rep.fingerprint = fingerprint;
+  if (subject) rep.subject = subject;
   return rep;
 }
 
 /** Cinnamon list: maximal templates of the cinnamon clusters. */
-export function cinnamonPatterns(session: Session, k: number): PatternReport[] {
+export function cinnamonPatterns(session: Session, k: number, list?: "habits" | "subject" | "cinnamon"): PatternReport[] {
   const bg = session.bg;
   const N = bg.header.nTokens;
   const totalE = session.E.reduce((a, b) => a + b, 0);
-  return session.cinnamonClusters(k).map((cc: CinnamonCluster, r) => {
+  return session.cinnamonClusters(k, list).map((cc: CinnamonCluster, r) => {
     const h = cc.cluster.head;
     const i = session.pool[h];
     if (!cc.template || !cc.stats) {
@@ -448,6 +463,13 @@ export function reportMarkdown(r: Report, title = "Cinnamon expressions"): strin
     if (p.members.length) lines.push(`Also covers: ${p.members.slice(0, 6).map((m) => "`" + m + "`").join(", ")}`);
     lines.push("");
     for (const f of p.examples) lines.push(`- *${f.book}*: ${fragmentMarkdown(f)}`);
+    lines.push("");
+  }
+  if (r.subject?.length) {
+    lines.push("## Recurring subject matter", "");
+    lines.push("Things, beings and places the author keeps writing about in every book (WordNet classes), kept apart from the habits.", "");
+    lines.push("| # | pattern | × typical book | books | in dialogue |", "|---|---|---|---|---|");
+    for (const p of r.subject) lines.push(`| ${p.rank} | \`${p.rendering.replace(/\|/g, "\\|")}\` | ${p.bgRare ? `almost absent (${p.bgHits} hits)` : p.typicalLift !== undefined ? "×" + p.typicalLift.toFixed(1) : ""} | ${p.booksWith}/${p.nBooks} | ${p.speechShare !== undefined ? Math.round(p.speechShare * 100) + " %" : ""} |`);
     lines.push("");
   }
   if (r.fingerprint?.length) {

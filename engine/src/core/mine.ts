@@ -7,17 +7,18 @@ import {
 } from "./lattice.js";
 import {
   bookLevelScores, chunkLevelScores, DEFAULT_SCORE_PARAMS, miaScore, miabScore, type ScoreParams,
-  type Variant, VARIANTS,
+  isCinnamonLike, type Variant, VARIANTS,
 } from "./scoring.js";
 import { BOUNDARY, type Doc, F_ALPHA, F_BOUND, F_CAPMID, F_FUNC, F_PROPN, F_SPEECH, POS_CODE, tokenize } from "./tokenize.js";
 
 const POS_NOUN = POS_CODE.NOUN;
-import { type GreedyItem, type GroupKind, groupGreedy, nearOverlap, speechShare, unionOccurrences, variantSignature } from "./group.js";
+import { type GreedyItem, type GroupKind, groupGreedy, isFamilyKind, nearOverlap, speechShare, unionOccurrences, variantSignature } from "./group.js";
 import { spellingAlternates } from "./spelling.js";
 import { FUNCTION_WORDS } from "./lexicon.js";
+import { lexClass } from "./lexclass.js";
 import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, DEFAULT_CINNAMON, topicPenalty, typicalLift } from "./cinnamon.js";
 import {
-  type ExtendContext, extendTemplate, occStats, slotPosition, type Template, type TemplateStats, templateKey, templateOf, templateOverlap,
+  type ExtendContext, extendTemplate, occStats, type Slot, slotPosition, type Template, type TemplateStats, templateKey, templateOf, templateOverlap,
   type TOcc, toTOcc,
 } from "./extend.js";
 import { symbols } from "./symbols.js";
@@ -59,6 +60,9 @@ export interface AnalyzeOptions {
   dialectBgRate: number; // a word rarer than this in the background (per token) is non-standard
   orthographyAfter: number; // spelling-preference entries rank below this many other entries…
   orthographyExtreme: number; // …unless their typical-book lift reaches this
+  subjectSplit: boolean; // 0.5: split recurring subject matter (topical words) from the habits
+  subjectMinWordLift: number; // …when the topical word alone is this much over-used (pooled lift)
+  subjectK: number; // subject-matter entries in a report (0 = none)
   /** progress callback: stage name and fraction done in [0, 1] (browser workers) */
   onProgress?: (stage: string, fraction: number) => void;
 }
@@ -95,6 +99,9 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   dialectBgRate: 5e-6,
   orthographyAfter: 10,
   orthographyExtreme: 50,
+  subjectSplit: true,
+  subjectMinWordLift: 3,
+  subjectK: 20,
 };
 
 export interface Occurrences {
@@ -179,6 +186,11 @@ export class Session {
   occCapUsed = new Map<number, number>();
   /** clusters of the last cinnamonClusters() call (report order) */
   lastCinnamon: CinnamonCluster[] | null = null;
+  /** clusters of the last subject-matter list */
+  lastSubject: CinnamonCluster[] | null = null;
+  /** 1 when a pool slot is recurring subject matter (topical word carrying its own lift) */
+  isSubject = new Uint8Array(0);
+  private wordLiftCache = new Map<string, boolean>();
   timings: Record<string, number> = {};
 
   constructor(docs: Doc[], bg: BackgroundModel, opts: Partial<AnalyzeOptions> = {}) {
@@ -360,6 +372,7 @@ export class Session {
     this.pool.forEach((i, s) => (this.poolOf[i] = s));
     const P = this.pool.length;
     for (const v of VARIANTS) this.scores[v] = new Float64Array(P);
+    this.isSubject = new Uint8Array(P);
     this.diag = {
       minBookAuc: new Float64Array(P), kw: new Float64Array(P), booksWith: new Float64Array(P),
       ratio: new Float64Array(P),
@@ -478,9 +491,16 @@ export class Session {
       const nk = this.nounKb(i);
       this.nounKbOf[s] = nk;
       this.topic[s] = topicPenalty(pr.presence, pr.expected, nk, bg.C[i], Number.isFinite(nk), this.opts.cinnamon, this.speech[i] / Math.max(1, tot), this.hasNoun(i));
-      this.scores.cinnamon[s] = this.cinOk[s]
-        ? cinnamonScore({ robust: this.cinRobust[s], coverage: this.cinCoverage[s], medianRate: this.cinMedianRate[s], ok: true }, r.kw, this.opts.cinnamon) - this.topic[s]
+      const plain = this.cinOk[s]
+        ? cinnamonScore({ robust: this.cinRobust[s], coverage: this.cinCoverage[s], medianRate: this.cinMedianRate[s], ok: true }, r.kw, this.opts.cinnamon)
         : -Infinity;
+      // v5: recurring subject matter is ranked in its own list, without the topic penalty
+      const subj = this.opts.subjectSplit && this.cinOk[s] && this.subjectWordOf(i) !== null;
+      this.isSubject[s] = subj ? 1 : 0;
+      if (subj) this.topic[s] = 0;
+      this.scores.cinnamon[s] = plain - this.topic[s];
+      this.scores.habits[s] = subj ? -Infinity : this.scores.cinnamon[s];
+      this.scores.subject[s] = subj ? plain : -Infinity;
       this.diag!.minBookAuc[s] = r.minBookAuc;
       this.diag!.kw[s] = r.kw;
       this.perBookAuc[s] = r.perBook;
@@ -521,7 +541,7 @@ export class Session {
       if (!Number.isFinite(sc[s])) continue;
       if (filterNames && this.isName[s]) continue;
       // the cinnamon ranking keeps explained patterns: its representatives are maximal forms
-      if (!baseline && variant !== "cinnamon" && this.explainedBy[s] !== -1) continue;
+      if (!baseline && !isCinnamonLike(variant) && this.explainedBy[s] !== -1) continue;
       if (!this.opts.families.includes(this.keys[s][0])) continue;
       idx.push(s);
     }
@@ -630,7 +650,7 @@ export class Session {
     const doc = this.docs[this.firstDoc[i]];
     let kb = Infinity;
     for (let t = this.firstStart[i]; t < this.firstEnd[i]; t++) {
-      if (doc.flags[t] & (F_FUNC | F_BOUND) || doc.pos[t] !== POS_NOUN) continue;
+      if (doc.flags[t] & (F_FUNC | F_BOUND) || doc.pos[t] !== POS_NOUN || this.spared(doc.lit[t])) continue;
       const [h1, h2] = wordHashes(doc.lit[t]);
       const k = this.bg.lookup(h1, h2);
       if (k >= 0 && this.bg.C[k] >= 25) kb = Math.min(kb, this.bg.kb(k));
@@ -643,9 +663,82 @@ export class Session {
     const doc = this.docs[this.firstDoc[i]];
     for (let t = this.firstStart[i]; t < this.firstEnd[i]; t++) {
       if (doc.flags[t] & (F_FUNC | F_BOUND)) continue;
-      if (doc.pos[t] === POS_NOUN) return true;
+      if (doc.pos[t] === POS_NOUN && !this.spared(doc.lit[t])) return true;
     }
     return false;
+  }
+
+  /** v5: abstract nouns and rare synonyms (WordNet) are word choice: no topic penalty. */
+  private spared(sym: number): boolean {
+    return this.opts.cinnamon.spareAbstract && lexClass(symbols.str[sym], true) === "abstract";
+  }
+
+  /**
+   * v5: the topical word of a subject-matter pattern, or null. Subject matter = exactly one
+   * content word, given literally (no class slots or gaps), whose WordNet main sense is a thing,
+   * being, place or group, and which carries the lift itself (the word alone is used ≥
+   * subjectMinWordLift× as often as in the background): "hoofs", "tracks of", "the sailor", but
+   * not "hand upon" (the lift is the construction's) nor "edifice" (a rare synonym: word choice).
+   */
+  subjectWord(slots: Slot[], doc: Doc, posOf: (j: number) => number): string | null {
+    let w: string | null = null, p = -1;
+    for (let j = 0; j < slots.length; j++) {
+      const sl = slots[j];
+      if (sl.k !== "lit") return null;
+      const str = symbols.str[sl.sym];
+      if (str === BOUNDARY || !/\p{L}/u.test(str) || FUNCTION_WORDS.has(str)) continue;
+      if (w !== null) return null;
+      w = str;
+      p = posOf(j);
+    }
+    if (w === null || p < 0 || doc.flags[p] & (F_PROPN | F_CAPMID)) return null;
+    if (lexClass(w, this.mostlyNoun(doc.lit[p])) !== "topical") return null;
+    return this.wordCarriesLift(w) ? w : null;
+  }
+
+  /** subjectWord of pool pattern i (its first occurrence). */
+  subjectWordOf(i: number): string | null {
+    const doc = this.docs[this.firstDoc[i]];
+    const slots = templateOf(doc, this.specOf[i], this.firstStart[i], this.firstEnd[i]);
+    if (!slots) return null;
+    return this.subjectWord(slots, doc, (j) => this.firstStart[i] + j);
+  }
+
+  /** subjectWord of a template (its first match). */
+  subjectWordOfTemplate(t: Template): string | null {
+    const o = t.occ[0];
+    if (!o) return null;
+    return this.subjectWord(t.slots, this.docs[o.doc], (j) => slotPosition(t.slots, o, j));
+  }
+
+  private nounShareOf: Map<number, number> | null = null;
+
+  /** True when the author's texts tag this word as a noun at least half the time. */
+  mostlyNoun(sym: number): boolean {
+    if (!this.nounShareOf) {
+      const noun = new Map<number, number>(), all = new Map<number, number>();
+      for (const d of this.docs) {
+        for (let t = 0; t < d.n; t++) {
+          if (d.flags[t] & (F_FUNC | F_BOUND)) continue;
+          const s = d.lit[t];
+          all.set(s, (all.get(s) ?? 0) + 1);
+          if (d.pos[t] === POS_NOUN) noun.set(s, (noun.get(s) ?? 0) + 1);
+        }
+      }
+      this.nounShareOf = new Map([...all].map(([s, n]) => [s, (noun.get(s) ?? 0) / n]));
+    }
+    return (this.nounShareOf.get(sym) ?? 0) >= 0.5;
+  }
+
+  private wordCarriesLift(w: string): boolean {
+    let ok = this.wordLiftCache.get(w);
+    if (ok === undefined) {
+      const c = this.wordCounts(w);
+      const totalE = this.E.reduce((a, b) => a + b, 0);
+      ok = c.author / totalE >= this.opts.subjectMinWordLift * ((c.bg + 0.5) / this.bg.header.nTokens);
+      this.wordLiftCache.set(w, ok);
+    }
+    return ok;
   }
 
   /** True when every content token of pattern i (first occurrence) is a noun. */
@@ -721,8 +814,9 @@ export class Session {
    * Cinnamon clusters with maximal representatives: each cluster head is extended to its most
    * specific readable template (see extend.ts); clusters reaching the same template merge.
    */
-  cinnamonClusters(k = this.opts.topK): CinnamonCluster[] {
-    const clusters = this.cluster("cinnamon", Math.ceil(k * 1.6));
+  cinnamonClusters(k = this.opts.topK, list: "habits" | "subject" | "cinnamon" = this.opts.subjectSplit ? "habits" : "cinnamon"): CinnamonCluster[] {
+    const subjectList = list === "subject";
+    const clusters = this.cluster(list, Math.ceil(k * 1.6));
     const heads = clusters.map((c) => c.head);
     const occ = this.fullOccurrences(heads);
     const ctx = this.extendContext();
@@ -743,7 +837,8 @@ export class Session {
         const seed: Template = { slots, occ: hOcc };
         const e = extendTemplate(ctx, seed, seedBg);
         const inherited = this.topic[h];
-        if (e.st.topic < inherited) { e.st.cin -= inherited - e.st.topic; e.st.topic = inherited; }
+        if (subjectList) { e.st.cin += e.st.topic; e.st.topic = 0; }
+        else if (e.st.topic < inherited) { e.st.cin -= inherited - e.st.topic; e.st.topic = inherited; }
         const key = e.steps.length ? templateKey(e.t.slots) : this.keys[h];
         res = { cluster: c, template: e.t, stats: e.st, steps: e.steps, key, occ: e.t.occ, score: e.st.cin, speechShare: 0, variants: [], dialect: false };
       }
@@ -763,6 +858,7 @@ export class Session {
       if (ns === "elided" || (ns === "rare" && r.speechShare >= this.opts.dialectSpeech)) return "dialect";
       if (this.isDialogueTag(r.template)) return "tags";
       if (this.spelling(r.template)) return "orthography";
+      if (this.opts.subjectSplit && this.subjectWordOfTemplate(r.template) !== null) return "subject";
       return "habit";
     };
     for (const r of ext) {
@@ -770,6 +866,11 @@ export class Session {
       r.kind = kindOf(r);
       r.dialect = r.kind === "dialect";
     }
+    // each list keeps its own kind: a habit grown into subject matter (or the reverse) leaves it
+    // (dialect, tags and spelling stay habits even when their word is topical: 'cos, mate)
+    const own = ext.filter((r) => list === "cinnamon" || (subjectList ? r.kind === "subject" : r.kind !== "subject"));
+    ext.length = 0;
+    ext.push(...own);
     ext.sort((x, y) => y.score - x.score);
     const items: GreedyItem[] = ext.map((r) => ({ sig: r.template ? variantSignature(r.template.slots) : null, kind: r.kind!, occ: r.occ }));
     const groups = groupGreedy(items);
@@ -785,7 +886,7 @@ export class Session {
       // representative: tags, dialect, spelling show their most distinctive member (the head); a
       // habit's variants show the most frequent plain form ("trail", not "trail.")
       let rep = head;
-      if (head.kind === "habit") {
+      if (!isFamilyKind(head.kind!)) {
         rep = [...members].filter((m) => m.template).sort((x, y) => y.occ.length - x.occ.length)[0];
       }
       // union of matches; background count = Σ members' counts, each weighted by the share of its
@@ -806,9 +907,10 @@ export class Session {
       }
       const occ = unionOccurrences(lists);
       const st = occStats(this.extendContext(), occ, rep.template!.slots, bgCount, false, bgBooks, kb, Number.isFinite(kb), hasNoun);
+      if (subjectList) { st.cin += st.topic; st.topic = 0; }
       // rank: a habit by its union; a family (dialect, tags, spelling) is as notable as its best
       // member, since its weaker forms dilute the union lift the entry displays. Floors use the union.
-      const score = head.kind === "habit" ? st.cin : Math.max(st.cin, head.score);
+      const score = !isFamilyKind(head.kind!) ? st.cin : Math.max(st.cin, head.score);
       out.push({
         ...rep, kind: head.kind, dialect: head.kind === "dialect", tagFamily: head.kind === "tags",
         stats: st, occ, score, speechShare: speechShare(this.docs, occ),
@@ -836,9 +938,11 @@ export class Session {
       if (typ < this.opts.orthographyExtreme) c.score = Math.min(c.score, cap);
     }
     kept.sort((a, b) => b.score - a.score);
-    this.lastCinnamon = kept.slice(0, k);
+    const res = kept.slice(0, k);
+    if (subjectList) this.lastSubject = res;
+    else this.lastCinnamon = res;
     this.progress("report", 0.7);
-    return this.lastCinnamon;
+    return res;
   }
 
   /**
@@ -931,7 +1035,7 @@ export class Session {
       const kv = kFor[v] ?? k;
       for (const s of this.rank(v).slice(0, Math.max(kv * this.opts.clusterScan, kv))) {
         want.add(s);
-        if (v === "cinnamon") cin.add(s);
+        if (isCinnamonLike(v)) cin.add(s);
       }
     }
     const def = Math.max(20, Math.ceil(this.opts.occCap / this.n));
@@ -1001,7 +1105,7 @@ export class Session {
     const clusterOf = new Map<number, number>();
     clusters.forEach((c, ci) => c.members.forEach((m) => clusterOf.set(m, ci)));
     const baseline = variant === "ratio" || variant === "zeta" || variant === "blatt" || variant === "blattW";
-    if (!baseline && variant !== "cinnamon") {
+    if (!baseline && !isCinnamonLike(variant)) {
       const explained: number[] = [];
       for (let s = 0; s < this.pool.length; s++) if (this.explainedBy[s] >= 0 && Number.isFinite(sc[s])) explained.push(s);
       explained.sort((x, y) => sc[y] - sc[x]);
@@ -1016,7 +1120,7 @@ export class Session {
         continue;
       }
       // otherwise the simplest of the cluster's three best-scoring unexplained members
-      let top = c.members.filter((m) => baseline || variant === "cinnamon" || this.explainedBy[m] === -1).sort((a, b) => sc[b] - sc[a]).slice(0, 3);
+      let top = c.members.filter((m) => baseline || isCinnamonLike(variant) || this.explainedBy[m] === -1).sort((a, b) => sc[b] - sc[a]).slice(0, 3);
       if (!top.length) top = [c.head];
       top.sort((a, b) => complexity(this.keys[a]) - complexity(this.keys[b]) || sc[b] - sc[a]);
       c.rep = top[0];

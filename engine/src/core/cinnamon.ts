@@ -12,11 +12,12 @@ export interface CinnamonParams {
   topicBackground: number; // weight of the background-burstiness term (noun-only patterns)
   topicKb: number; // background Gamma shape below which a noun counts as bursty
   topicDeadZone: number; // presence ratios at or above this are not scene clumping
+  spareAbstract: boolean; // v5: abstract nouns and rare synonyms (WordNet) take no topic penalty
 }
 
 export const DEFAULT_CINNAMON: CinnamonParams = {
   coverage: 0.75, minRate: 2.5e-5, quantile: 0.2, pseudo: 0.5, lambda: 1,
-  topicScene: 4, topicBackground: 0.8, topicKb: 0.25, topicDeadZone: 0.85,
+  topicScene: 4, topicBackground: 0.8, topicKb: 0.25, topicDeadZone: 0.85, spareAbstract: true,
 };
 
 /** ~90 % upper confidence value of the background rate from a count (or a count bound) C. */

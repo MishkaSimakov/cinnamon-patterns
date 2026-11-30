@@ -159,7 +159,10 @@ export function variantSignature(slots: Slot[]): string | null {
   return t.join(" ");
 }
 
-export type GroupKind = "habit" | "dialect" | "tags" | "orthography";
+export type GroupKind = "habit" | "dialect" | "tags" | "orthography" | "subject";
+
+/** Kinds collected as one family entry (all members of the kind join its first entry). */
+export const isFamilyKind = (k: GroupKind): boolean => k === "dialect" || k === "tags" || k === "orthography";
 
 export interface GreedyItem {
   sig: string | null;
@@ -181,7 +184,7 @@ export function groupGreedy(items: GreedyItem[], overlap = 0.5): number[][] {
     for (const g of groups) {
       const h = items[g[0]];
       if (it.kind !== h.kind) continue;
-      if (it.kind !== "habit") { target = g; break; }
+      if (isFamilyKind(it.kind)) { target = g; break; }
       if (it.sig && it.sig === h.sig) { target = g; break; }
       if (nearOverlap(it.occ, h.occ) >= overlap && nearOverlap(h.occ, it.occ) >= overlap) { target = g; break; }
     }

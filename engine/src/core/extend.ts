@@ -8,6 +8,7 @@ import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, topicP
 import { kruskalEpsilon2 } from "./stats.js";
 import { speechShare } from "./group.js";
 import { symbols } from "./symbols.js";
+import { lexClass } from "./lexclass.js";
 import { BOUNDARY, type Doc, F_BOUND, F_CAPMID, F_FUNC, F_PROPN, POS_CODE } from "./tokenize.js";
 import type { BackgroundModel } from "./background.js";
 
@@ -107,9 +108,14 @@ function templateHasNoun(ctx: ExtendContext, t: Template): boolean {
   for (let i = 0; i < t.slots.length; i++) {
     const p = slotPosition(t.slots, o, i);
     if (p < 0 || d.flags[p] & (F_FUNC | F_BOUND)) continue;
-    if (d.pos[p] === POS_CODE.NOUN) return true;
+    if (d.pos[p] === POS_CODE.NOUN && !(ctx.cp.spareAbstract && isAbstractNoun(symbols.str[d.lit[p]]))) return true;
   }
   return false;
+}
+
+/** v5: an abstract noun or a rare synonym (WordNet): word choice, spared the topic penalty. */
+export function isAbstractNoun(w: string): boolean {
+  return lexClass(w, true) === "abstract";
 }
 
 /** Every literal/class content slot of the template is a noun (first occurrence). */

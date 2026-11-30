@@ -19,8 +19,13 @@ export const VARIANTS = [
   "hybrid", // two bands interleaved: frequent patterns by mia, rare ones by miab
   "fingerprint", // = hybrid: the attribution fingerprint
   "cinnamon", // robust lift across books with coverage/frequency floors (display default)
+  "habits", // 0.5: cinnamon without recurring subject matter (the display list)
+  "subject", // 0.5: recurring subject matter only (topical words carrying their own lift)
 ] as const;
 export type Variant = (typeof VARIANTS)[number];
+
+/** Rankings built on the cinnamon score (they keep explained patterns, collect full samples). */
+export const isCinnamonLike = (v: string): boolean => v === "cinnamon" || v === "habits" || v === "subject";
 
 export interface ScoreParams {
   z: number; // normal quantile for the LCB (1.645 = 5 % one-sided)

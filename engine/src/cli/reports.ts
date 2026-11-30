@@ -10,10 +10,10 @@ import type { BookRow } from "./corpus.js";
 import { log, type parseArgs } from "./main.js";
 import { attentionOf, type BookSpans, loadSpans, type Proposal, proposals } from "./neural.js";
 
-export const GALLERY_VERSION = 3;
+export const GALLERY_VERSION = 4;
 
 /** Compact per-author export consumed by the site (schema in gallery/README.md). */
-export function galleryOf(author: string, rep: Report, cinK = 40, fpK = 20, frags = 6) {
+export function galleryOf(author: string, rep: Report, cinK = 40, fpK = 20, frags = 6, subjK = 20) {
   const slim = (p: PatternReport) => ({
     rank: p.rank,
     rendering: p.rendering,
@@ -50,6 +50,7 @@ export function galleryOf(author: string, rep: Report, cinK = 40, fpK = 20, frag
     background: rep.background,
     cinnamon: rep.patterns.slice(0, cinK).map(slim),
     fingerprint: (rep.fingerprint ?? []).slice(0, fpK).map(slim),
+    subject: (rep.subject ?? []).slice(0, subjK).map(slim),
     unattested: rep.unattested.slice(0, 20),
   };
 }
