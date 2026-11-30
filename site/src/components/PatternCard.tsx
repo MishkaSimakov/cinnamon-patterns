@@ -116,12 +116,17 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
       </div>
       <div class="meta">
         {p.bgRare ? (
-          <span class="badge lift rare" title={`${p.bgHits ?? 0} hits in the 162 background books: too few to quote a ratio. ${liftTitle(p)}`}>
+          <span class="badge lift rare" title={`${p.bgHits ?? 0} hits in the ${r?.background?.books ?? 162} background texts: too few to quote a ratio. ${liftTitle(p)}`}>
             almost absent in general English
           </span>
         ) : shownLift(p) !== null && (
           <span class="badge lift" title={liftTitle(p)}>
             {p.liftIsLowerBound ? "≥" : ""}{formatLift(shownLift(p))}
+          </span>
+        )}
+        {p.weak && (
+          <span class="badge weak" title="Below the usual floors (×2 in about 80% of the texts and ×4 in a typical one). Shown because this author has few stronger habits against this background.">
+            weaker
           </span>
         )}
         {(p.kind === "orthography" || p.family === "O") && (

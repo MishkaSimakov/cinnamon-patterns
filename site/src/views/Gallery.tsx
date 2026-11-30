@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { PatternHead } from "../components/PatternCard.tsx";
 import { type GalleryCard, type GalleryIndex, loadIndex } from "../lib/gallery.ts";
 import { formatLift } from "../lib/model.ts";
+import { BACKGROUNDS } from "../lib/backgrounds.ts";
 
 function Cards({ authors }: { authors: GalleryCard[] }) {
   return (
@@ -27,14 +28,15 @@ function Cards({ authors }: { authors: GalleryCard[] }) {
   );
 }
 
-export function Gallery() {
+export function Gallery({ era = "classic" }: { era?: "classic" | "mid" }) {
   const [index, setIndex] = useState<GalleryIndex | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     loadIndex().then(setIndex, (e) => setErr(String(e)));
   }, []);
-  const classic = index?.authors.filter((a) => !a.extra) ?? [];
-  const extra = index?.authors.filter((a) => a.extra) ?? [];
+  const classic = index?.authors.filter((a) => !a.extra && (a.era ?? "classic") === "classic") ?? [];
+  const extra = index?.authors.filter((a) => a.extra && (a.era ?? "classic") === "classic") ?? [];
+  const mid = index?.authors.filter((a) => a.era === "mid") ?? [];
   return (
     <>
       <section class="hero">
@@ -50,6 +52,23 @@ export function Gallery() {
           <a href="#/how">How it works</a>
         </p>
       </section>
+      <nav class="seg eras" role="tablist" aria-label="Era">
+        <a role="tab" href="#/" class={era === "classic" ? "on" : ""} aria-selected={era === "classic"}>Classic (1810s–1930s books)</a>
+        <a role="tab" href="#/mid" class={era === "mid" ? "on" : ""} aria-selected={era === "mid"}>Mid-century (1925–1965 magazine fiction)</a>
+      </nav>
+      {era === "mid" ? (
+        <section class="gallery">
+          <h2>{index ? mid.length : 10} mid-century authors</h2>
+          <p class="note">
+            Each list compares the author's stories and novels in the corpus with {BACKGROUNDS[1].about}. Most of these texts are magazine
+            stories of 3–15 thousand words, so short texts are pooled into units of about 17,000 words before the "in every book" test.{" "}
+            <span class="key"><span class="badge lift">×12</span> = in a typical text of the author, 12 times as often as in mid-century fiction</span>.
+          </p>
+          {err && <p class="error">Could not load the gallery: {err}</p>}
+          {!index && !err && <p class="note">Loading…</p>}
+          {index && <Cards authors={mid} />}
+        </section>
+      ) : (<>
       <section class="gallery">
         <h2>{index ? classic.length : 22} classic authors</h2>
         <p class="note">
@@ -69,6 +88,7 @@ export function Gallery() {
           <Cards authors={extra} />
         </section>
       )}
+      </>)}
     </>
   );
 }

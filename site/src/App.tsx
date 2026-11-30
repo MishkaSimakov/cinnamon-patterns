@@ -44,6 +44,7 @@ export function App() {
   if (view === "author" && arg) body = <Author slug={decodeURIComponent(arg)} />;
   else if (view === "analyze") { body = <Analyze />; current = "analyze"; }
   else if (view === "how") { body = <How />; current = "how"; }
+  else if (view === "mid") body = <Gallery era="mid" />;
   else body = <Gallery />;
   useEffect(() => {
     document.title = current === "analyze" ? "Analyse your books · Cinnamon expressions" : current === "how" ? "How it works · Cinnamon expressions" : "Cinnamon expressions: the habits an author repeats in every book";

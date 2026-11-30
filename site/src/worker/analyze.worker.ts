@@ -4,6 +4,8 @@ import { gunzipSync } from "fflate";
 import { analyze, type BackgroundModel, decodeModel, TOKENIZER_VERSION } from "@engine/index.ts";
 import type { FromWorker, Stage, ToWorker } from "./protocol.ts";
 
+// the model of the chosen background, loaded on first use; switching backgrounds replaces it
+let modelUrl: string | null = null;
 let model: BackgroundModel | null = null;
 let modelLoading: Promise<BackgroundModel> | null = null;
 let modelMs = 0;
@@ -41,6 +43,7 @@ async function gunzip(buf: Uint8Array): Promise<Uint8Array> {
 }
 
 function loadModel(url: string): Promise<BackgroundModel> {
+  if (url !== modelUrl) { model = null; modelLoading = null; modelUrl = url; modelMs = 0; }
   if (model) return Promise.resolve(model);
   modelLoading ??= (async () => {
     const t0 = performance.now();

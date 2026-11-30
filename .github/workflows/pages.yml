@@ -1,6 +1,8 @@
 # Build the static site (site/) and deploy it to GitHub Pages.
-# The background model is a release asset, not a committed file: publishing a new model means a
-# new release and a new BACKGROUND_TAG below. The gallery JSON is committed in site/public/gallery.
+# The background models are release assets, not committed files: publishing a new model means a
+# new release and a new tag below (BACKGROUND_TAG: classic fiction, asset background.bin.gz;
+# BACKGROUND_MID_TAG: mid-century fiction, asset background-mid.bin.gz). The gallery JSON is
+# committed in site/public/gallery.
 name: Pages
 
 on:
@@ -19,6 +21,7 @@ concurrency:
 
 env:
   BACKGROUND_TAG: background-v4
+  BACKGROUND_MID_TAG: background-mid-v1
 
 jobs:
   build:
@@ -49,7 +52,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download "$BACKGROUND_TAG" --repo "$GITHUB_REPOSITORY" --pattern background.bin.gz --dir site/public --clobber
-          ls -l site/public/background.bin.gz
+          gh release download "$BACKGROUND_MID_TAG" --repo "$GITHUB_REPOSITORY" --pattern background-mid.bin.gz --dir site/public --clobber
+          ls -l site/public/background.bin.gz site/public/background-mid.bin.gz
 
       - name: Check the gallery
         run: |

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { BACKGROUNDS, backgroundOf } from "../lib/backgrounds.ts";
 import { ResultView } from "../components/ResultView.tsx";
 import { type AuthorResult, normalizeResult, type TitleMap } from "../lib/model.ts";
 import { type InputText, makeText, readFiles } from "../lib/prep.ts";
@@ -43,6 +44,8 @@ export function Analyze() {
   const [bundle, setBundle] = useState<ResultBundle | null>(null);
   const [result, setResult] = useState<AuthorResult | null>(null);
   const [drag, setDrag] = useState(false);
+  const [bgId, setBgId] = useState<string>(() => localStorage.getItem("cinnamon.background") ?? "classic");
+  const [usedBg, setUsedBg] = useState<string>("classic");
   const bar = barFraction(progress);
   const fileRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLElement>(null);
@@ -73,7 +76,8 @@ export function Analyze() {
     setBundle(null);
     setProgress({ type: "progress", stage: "download", fraction: 0, detail: "Starting the analysis worker" });
     try {
-      const b = await analyzeInWorker(texts.map((t) => ({ name: t.name, text: t.text })), setProgress);
+      const b = await analyzeInWorker(texts.map((t) => ({ name: t.name, text: t.text })), bgId, setProgress);
+      setUsedBg(bgId);
       console.info("cinnamon timings (ms)", JSON.stringify({ tokens: b.tokens, ...b.timingsMs }));
       setBundle(b);
       setResult(toResult(b, texts));
@@ -170,6 +174,17 @@ export function Analyze() {
           </ul>
           {texts.length < MIN_TEXTS && <p class="warn">Add at least {MIN_TEXTS - texts.length} more {MIN_TEXTS - texts.length === 1 ? "text" : "texts"}.</p>}
           {words > 4_000_000 && <p class="warn">That is a lot of text; the analysis may take a few minutes and over a gigabyte of memory.</p>}
+          <fieldset class="bgpick">
+            <legend>Compare with</legend>
+            {BACKGROUNDS.map((b) => (
+              <label>
+                <input type="radio" name="background" value={b.id} checked={bgId === b.id} disabled={running}
+                  onChange={() => { setBgId(b.id); localStorage.setItem("cinnamon.background", b.id); }} />
+                {b.label}
+              </label>
+            ))}
+            <p class="note">Pick the background closest to your texts' era; for contemporary texts mid-century is closer but still imperfect.</p>
+          </fieldset>
           <div class="runrow">
             <button class="button" onClick={run} disabled={!ready}>{running ? "Analysing…" : "Analyse"}</button>
             {running && <button onClick={cancel}>Cancel</button>}
@@ -190,7 +205,7 @@ export function Analyze() {
         <section class="yours" ref={resultRef}>
           <h2>Your cinnamon expressions</h2>
           <p class="note">
-            {result.books.length} texts · {bundle.tokens.toLocaleString("en")} tokens · analysed in {(bundle.timingsMs.total / 1000).toFixed(1)} s
+            {result.books.length} texts · {bundle.tokens.toLocaleString("en")} tokens · against {backgroundOf(usedBg).title.toLowerCase()} fiction · analysed in {(bundle.timingsMs.total / 1000).toFixed(1)} s
             {bundle.timingsMs.model ? ` (model download and unpacking ${(bundle.timingsMs.model / 1000).toFixed(1)} s)` : ""} ·{" "}
             <button class="linkish" onClick={download}>download the full report (JSON)</button>
           </p>

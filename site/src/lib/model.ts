@@ -34,6 +34,8 @@ export interface Pattern {
   /** engine 0.4: background hits behind the lift; bgRare = too few (< 10, or < 25 behind a ×100+ lift) to quote a number */
   bgHits: number | null;
   bgRare: boolean;
+  /** engine 0.6: below the display floors, shown to fill a short list */
+  weak: boolean;
   /** engine 0.4: habit | dialect | tags | orthography */
   kind: string | null;
   booksWith: number | null;
@@ -73,6 +75,8 @@ export interface AuthorResult {
   name: string;
   books: BookInfo[];
   rankings: Ranking[];
+  /** the background compared with (texts, tokens), when the data says */
+  background: { books: number | null; tokens: number | null } | null;
   /** engine 0.5: recurring subject matter, kept apart from the habits (cinnamon list) */
   subject: Pattern[];
   absent: AbsentWord[];
@@ -284,6 +288,7 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
     speechShare: num(first(p, "speechShare")) ?? num(first(cin, "speechShare")),
     bgHits: num(first(p, "bgHits")),
     bgRare: first(p, "bgRare") === true,
+    weak: first(p, "weak") === true,
     kind: str(first(p, "kind")),
     booksWith,
     nBooks: nBooks ?? nBooksDefault,
@@ -381,6 +386,7 @@ export function normalizeResult(raw: unknown, opts: { slug?: string; name?: stri
     name: opts.name ?? str(first(raw, "name", "authorName")) ?? (typeof raw.author === "string" && raw.author !== rawSlug ? raw.author : null) ?? (slug ? titleFromSlug(slug) : "Your texts"),
     books,
     rankings,
+    background: isObj(raw.background) ? { books: num(raw.background.books), tokens: num(raw.background.tokens) } : null,
     subject,
     absent,
     engine: str(raw.engine),

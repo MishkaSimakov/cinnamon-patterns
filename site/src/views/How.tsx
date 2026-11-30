@@ -119,14 +119,28 @@ export function How() {
         judged against that period, and later authors such as Wodehouse and Lovecraft have few contemporaries in it.
       </p>
 
+      <h2>Era and backgrounds</h2>
+      <p>
+        “More often than general English” depends on whose English. Against the classic background, Frank Herbert's 1950s stories
+        light up with <em>someone</em>, <em>onto</em>, <em>around</em> and <em>we've</em>: that is mid-century English, not Herbert. So there is a
+        second background, 526 magazine stories and novels from 1925–1965 by 312 other authors, about a third of them science
+        fiction (17.7 million tokens, 7.2 MB). Against it those era words drop out and his own habits stay (short tags like <em>“…,” said Goré.</em>,
+        sentences opening with <em>Presently,</em>). The gallery has a mid-century section of ten authors compared with it, and the
+        analyzer lets you pick either: choose the one closest to your texts' era. Neither is contemporary English; for books
+        written today the mid-century one is closer but still imperfect. Most mid-century texts are short stories, so texts under
+        about 17,000 words are pooled into units of that size before the “in every book” test. Mined on one series and tested
+        on the author's other stories, the habits recognise 1000-token passages with AUC 0.901 (Conan 0.901, Lensman 0.898,
+        Terro-Human 0.905), and none of their top 30 patterns are series names or concentrated in one group of books.
+      </p>
+
       <h2>Does it work?</h2>
       <p>
         Mined on some of an author's books and tested on held-out ones, the top 30 habits recognise 1000-token passages of the
-        author with an average AUC over the 22 authors of 0.891 and the fingerprint 0.905; Zeta, a classic stylometry method,
-        reaches 0.909. Of those top-30 patterns, 1.8% (habits) and 0.6% (fingerprint) are names or concentrated in one book,
-        against 9.5% for Zeta; the subject-matter list alone is far leakier (22%), which is why it is kept apart. Mined on one
-        series and tested on the author's other books, the habits reach 0.865 on average and the fingerprint 0.873 (Barsoom 0.958,
-        Holmes 0.796 for the habits); Tom Sawyer, narrated in Huck's dialect, stays the failure (0.623). In a blind test on seven W. W. Jacobs books outside the corpus, the list opens
+        author with an average AUC over the 22 authors of 0.891 and the fingerprint 0.903; Zeta, a classic stylometry method,
+        reaches 0.911. Of those top-30 patterns, 1.8% (habits) and 0.6% (fingerprint) are names or concentrated in one book,
+        against 10% for Zeta; the subject-matter list alone is far leakier (22%), which is why it is kept apart. Mined on one
+        series and tested on the author's other books, the habits reach 0.864 on average and the fingerprint 0.881 (Barsoom 0.957,
+        Holmes 0.797 for the habits); Tom Sawyer, narrated in Huck's dialect, stays the failure (0.622). Against the mid-century background the ten mid-century authors reach 0.878 on held-out stories (Zeta 0.928). In a blind test on seven W. W. Jacobs books outside the corpus, the list opens
         with his mock-formal dialogue tags (<em>“…?” inquired the</em>), <em>, at last.</em> and the night-watchman's dialect
         (<em>'im, o', 'ad</em>).
       </p>

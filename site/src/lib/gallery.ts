@@ -16,6 +16,8 @@ export interface GalleryCard {
   label?: string;
   /** Caveat shown with the lists (small corpus, era). */
   note?: string;
+  /** Background and gallery section: classic (default) or mid (1925–1965). */
+  era?: "classic" | "mid";
 }
 
 export interface GalleryIndex {

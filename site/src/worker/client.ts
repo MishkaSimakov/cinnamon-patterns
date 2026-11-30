@@ -1,7 +1,7 @@
 // Page side of the analysis worker: one long-lived worker, so the model is downloaded once.
 import type { FromWorker, Progress, ResultBundle, TextItem, ToWorker } from "./protocol.ts";
 
-export const MODEL_URL = new URL(`${import.meta.env.BASE_URL}background.bin.gz`, location.href).href;
+import { modelUrl } from "../lib/backgrounds.ts";
 
 let worker: Worker | null = null;
 
@@ -10,7 +10,7 @@ function getWorker(): Worker {
   return worker;
 }
 
-export function analyzeInWorker(texts: TextItem[], onProgress: (p: Progress) => void): Promise<ResultBundle> {
+export function analyzeInWorker(texts: TextItem[], background: string, onProgress: (p: Progress) => void): Promise<ResultBundle> {
   const w = getWorker();
   return new Promise((resolve, reject) => {
     w.onmessage = (e: MessageEvent<FromWorker>) => {
@@ -20,7 +20,7 @@ export function analyzeInWorker(texts: TextItem[], onProgress: (p: Progress) => 
       else if (m.type === "error") reject(new Error(m.message));
     };
     w.onerror = (e) => reject(new Error(e.message || "the analysis worker failed"));
-    w.postMessage({ type: "run", texts, modelUrl: MODEL_URL } satisfies ToWorker);
+    w.postMessage({ type: "run", texts, modelUrl: modelUrl(background) } satisfies ToWorker);
   });
 }
 

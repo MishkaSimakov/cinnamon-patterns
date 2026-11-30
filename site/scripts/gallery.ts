@@ -1,7 +1,11 @@
 // Build the site's gallery folder (site/public/gallery) from per-author engine output.
 //
 //   node site/scripts/gallery.ts --from <dir>[,<dir>...] [--out site/public/gallery] [--books corpus/books.csv]
-//       [--extras corpus/extras.csv] [--top 40]
+//       [--extras corpus/extras.csv] [--mid-books corpus/mid_books.csv] [--top 40]
+//
+// Authors of corpus/mid_books.csv (role "target") get `era: "mid"` on their cards: the site shows
+// them in the mid-century section (compared with background-mid). An extra author who is also a
+// mid-century target (Frank Herbert) is shown there, with the extras' label and note.
 //
 // Each <dir> holds `<author_slug>.json` files for the target authors of corpus/books.csv or the
 // extra gallery authors of corpus/extras.csv (role "extra": shown on the site, not part of
@@ -26,6 +30,7 @@ if (!from) {
 const out = resolve(args.get("out") ?? join(here, "../public/gallery"));
 const booksCsv = resolve(args.get("books") ?? join(here, "../../corpus/books.csv"));
 const extrasCsv = resolve(args.get("extras") ?? join(here, "../../corpus/extras.csv"));
+const midCsv = resolve(args.get("mid-books") ?? join(here, "../../corpus/mid_books.csv"));
 const TOP = +(args.get("top") ?? 40);
 
 // ---- corpus metadata --------------------------------------------------------------------------
@@ -51,7 +56,9 @@ function parseCsv(text: string): Record<string, string>[] {
 }
 
 const extras = existsSync(extrasCsv) ? parseCsv(readFileSync(extrasCsv, "utf8")).filter((r) => r.role === "extra") : [];
-const books = [...parseCsv(readFileSync(booksCsv, "utf8")).filter((r) => r.role === "target"), ...extras];
+const midBooks = existsSync(midCsv) ? parseCsv(readFileSync(midCsv, "utf8")).filter((r) => r.role === "target") : [];
+const midAuthors = new Set(midBooks.map((b) => b.author_slug));
+const books = [...parseCsv(readFileSync(booksCsv, "utf8")).filter((r) => r.role === "target"), ...extras.filter((b) => !midAuthors.has(b.author_slug)), ...midBooks];
 const authors = new Map<string, string>();
 const extraInfo = new Map<string, { label?: string; note?: string }>();
 for (const b of extras) {
@@ -140,9 +147,10 @@ for (const { dir, file } of inputs) {
     tokens: norm.books.reduce((a, b) => a + (b.tokens ?? 0), 0) || null,
     rankings: norm.rankings.map((r) => r.id),
     preview: previewPatterns(norm).map((p) => ({ rendering: p.rendering, family: p.family, lift: p.typicalLift ?? p.robustLift ?? p.lift, lowerBound: p.liftIsLowerBound, rare: p.bgRare, booksWith: p.booksWith, nBooks: p.nBooks })),
-    ...(extraInfo.has(slug) ? { extra: true, ...extraInfo.get(slug) } : {}),
+    ...(extraInfo.has(slug) ? { ...(midAuthors.has(slug) ? {} : { extra: true }), ...extraInfo.get(slug) } : {}),
+    ...(midAuthors.has(slug) ? { era: "mid" } : {}),
   });
-  console.log(`${slug}${extraInfo.has(slug) ? " (extra)" : ""}: ${norm.rankings.map((r) => `${r.id} ${r.patterns.length}`).join(", ")}, subject ${norm.subject.length}, ${(json.length / 1024).toFixed(0)} KB`);
+  console.log(`${slug}${midAuthors.has(slug) ? " (mid)" : extraInfo.has(slug) ? " (extra)" : ""}: ${norm.rankings.map((r) => `${r.id} ${r.patterns.length}`).join(", ")}, subject ${norm.subject.length}, ${(json.length / 1024).toFixed(0)} KB`);
 }
 for (const f of readdirSync(out)) {
   const slug = f.replace(/\.json$/, "");

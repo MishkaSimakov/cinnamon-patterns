@@ -247,3 +247,13 @@ details.subject { margin-top: 2rem; }
 details.subject > summary { cursor: pointer; list-style-position: outside; }
 details.subject > summary h3 { display: inline; font: 600 1.05rem/1.3 var(--sans); }
 details.subject .count { color: var(--ink2); font-weight: 400; margin-left: 0.3rem; }
+
+/* mid-century: era tabs in the gallery, background choice in the analyzer */
+nav.seg.eras { display: inline-flex; margin: 1.5rem 0 0.5rem; }
+nav.seg.eras a { text-decoration: none; border-radius: 999px; padding: 0.3em 0.9em; color: var(--ink2); font: 0.9rem/1.4 var(--sans); }
+nav.seg.eras a.on { background: var(--accent); color: var(--accent-ink); }
+fieldset.bgpick { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 0.6rem 0.9rem; margin: 1rem 0; }
+fieldset.bgpick legend { font: 600 0.9rem/1.3 var(--sans); padding: 0 0.3rem; }
+fieldset.bgpick label { display: block; font: 0.92rem/1.6 var(--sans); }
+fieldset.bgpick .note { margin: 0.3rem 0 0; }
+.badge.weak { background: transparent; border: 1px dotted currentColor; opacity: 0.75; }
