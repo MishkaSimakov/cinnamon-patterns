@@ -62,6 +62,8 @@ export interface PatternReport {
    * 0.5: subject (recurring subject matter, in Report.subject)
    */
   kind?: "habit" | "dialect" | "tags" | "orthography" | "subject";
+  /** 0.6: below the display floors (robust ×2, typical ×4), shown because the list was short */
+  weak?: boolean;
   /** 0.4: background count behind the lift (an upper bound for long templates and groups' estimate) */
   bgHits?: number;
   /** 0.4: bgIsRare(bgHits, typicalLift): the lift is unstable; display "almost absent in general English (n hits in 162 books)" */
@@ -240,6 +242,7 @@ export function cinnamonPatterns(session: Session, k: number, list?: "habits" | 
       typicalLift: round(typicalLift(st.counts, session.E, st.bgCount, N, session.unitOf), 2),
       speechShare: round(cc.speechShare, 3),
       kind: cc.kind ?? "habit",
+      ...(cc.weak ? { weak: true } : {}),
       bgHits: Math.round(st.bgCount),
       bgRare: bgIsRare(st.bgCount, typicalLift(st.counts, session.E, st.bgCount, N, session.unitOf)),
       baseKey: session.keys[h],

@@ -56,6 +56,9 @@ export interface AnalyzeOptions {
   punctMinBgRate: number; // punctuation-only patterns need this background rate (per token) to be cinnamon
   displayMinLift: number; // cinnamon display floor on the robust lift
   displayMinTypical: number; // cinnamon display floor on the typical-book lift
+  displayMinEntries: number; // below this many habits, weaker ones (marked weak) fill the list…
+  weakMinLift: number; // …if their robust lift reaches this
+  weakMinTypical: number; // …and their typical lift this
   dialectSpeech: number; // share of matches inside quoted speech for a dialect form
   dialectBgRate: number; // a word rarer than this in the background (per token) is non-standard
   orthographyAfter: number; // spelling-preference entries rank below this many other entries…
@@ -96,6 +99,9 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   punctMinBgRate: 5e-5,
   displayMinLift: 2,
   displayMinTypical: 4,
+  displayMinEntries: 10,
+  weakMinLift: 1.5,
+  weakMinTypical: 2.5,
   dialectSpeech: 0.75,
   dialectBgRate: 5e-6,
   orthographyAfter: 10,
@@ -124,6 +130,7 @@ export interface CinnamonCluster {
   variants: { key: string; rendering: string; count: number; note?: string }[]; // merged entries (incl. this one)
   dialect: boolean;
   tagFamily?: boolean; // a family of inverted dialogue tags
+  weak?: boolean; // below the display floors, shown to fill a short list
   kind?: GroupKind;
 }
 
@@ -926,13 +933,28 @@ export class Session {
     out.sort((a, b) => b.score - a.score);
     // display floor on each entry's own (union) numbers
     const floor = Math.log(this.opts.displayMinLift);
-    const kept = out.filter((c) => {
-      if (!Number.isFinite(c.score)) return false;
+    const lifts = (c: CinnamonCluster) => {
       const robust = c.stats ? c.stats.robust : this.cinRobust[c.cluster.head];
       const i = this.pool[c.cluster.head];
       const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N, this.unitOf) : typicalLift(this.bookCounts(c.cluster.head), this.E, this.bg.C[i], N, this.unitOf);
+      return { robust, typ };
+    };
+    const kept = out.filter((c) => {
+      if (!Number.isFinite(c.score)) return false;
+      const { robust, typ } = lifts(c);
       return robust >= floor && typ >= this.opts.displayMinTypical;
     });
+    // an author close to the background (Leiber against mid-century fiction) may have few habits
+    // above the floors: fill up to displayMinEntries with weaker ones, marked, after the strong
+    if (!subjectList && kept.length < this.opts.displayMinEntries) {
+      const have = new Set(kept);
+      for (const c of out) {
+        if (kept.length >= this.opts.displayMinEntries) break;
+        if (have.has(c) || !Number.isFinite(c.score)) continue;
+        const { robust, typ } = lifts(c);
+        if (robust >= Math.log(this.opts.weakMinLift) && typ >= this.opts.weakMinTypical) { c.weak = true; kept.push(c); }
+      }
+    }
     // spelling preferences are usually the publisher's: below the first `orthographyAfter` other
     // entries unless their typical-book lift is extreme
     const others = kept.filter((c) => c.kind !== "orthography");

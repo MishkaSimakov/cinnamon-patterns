@@ -26,6 +26,7 @@ export function galleryOf(author: string, rep: Report, cinK = 40, fpK = 20, frag
     kind: p.kind ?? "habit",
     bgHits: p.bgHits ?? null,
     bgRare: p.bgRare ?? false,
+    weak: p.weak ?? false,
     speechShare: p.speechShare ?? null,
     topicPenalty: p.cinnamon?.topicPenalty ?? null,
     score: p.score,
