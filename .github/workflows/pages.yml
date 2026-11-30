@@ -1,0 +1,77 @@
+# Build the static site (site/) and deploy it to GitHub Pages.
+# The background model is a release asset, not a committed file: publishing a new model means a
+# new release and a new BACKGROUND_TAG below. The gallery JSON is committed in site/public/gallery.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  BACKGROUND_TAG: background-v1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build the engine
+        working-directory: engine
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install site dependencies
+        working-directory: site
+        run: pnpm install --frozen-lockfile
+
+      - name: Download the background model
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$BACKGROUND_TAG" --repo "$GITHUB_REPOSITORY" --pattern background.bin.gz --dir site/public --clobber
+          ls -l site/public/background.bin.gz
+
+      - name: Check the gallery
+        run: |
+          test -f site/public/gallery/index.json
+          du -sh site/public/gallery
+
+      - name: Build the site
+        working-directory: site
+        run: pnpm build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
