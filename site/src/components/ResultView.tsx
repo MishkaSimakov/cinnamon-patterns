@@ -2,21 +2,16 @@ import { useMemo, useState } from "preact/hooks";
 import { type AuthorResult, RANKING_HELP } from "../lib/model.ts";
 import { familyLabel, PatternCard } from "./PatternCard.tsx";
 
-type Sort = "rank" | "lift";
-
 export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRanking?: string }) {
   const [rid, setRid] = useState(initialRanking && r.rankings.some((x) => x.id === initialRanking) ? initialRanking : r.rankings[0]?.id);
-  const [sort, setSort] = useState<Sort>("rank");
   const [fam, setFam] = useState<string>("all");
   const [limit, setLimit] = useState(20);
   const ranking = r.rankings.find((x) => x.id === rid) ?? r.rankings[0];
   const families = useMemo(() => [...new Set((ranking?.patterns ?? []).map((p) => p.family).filter((f): f is string => !!f))], [ranking]);
   const list = useMemo(() => {
     if (!ranking) return [];
-    const ps = ranking.patterns.map((p, i) => ({ p, rank: i + 1 })).filter(({ p }) => fam === "all" || p.family === fam);
-    if (sort === "lift") ps.sort((a, b) => (b.p.lift ?? 0) - (a.p.lift ?? 0));
-    return ps;
-  }, [ranking, sort, fam]);
+    return ranking.patterns.map((p, i) => ({ p, rank: i + 1 })).filter(({ p }) => fam === "all" || p.family === fam);
+  }, [ranking, fam]);
   if (!ranking) return <p class="note">No patterns in this report.</p>;
   return (
     <section class="result">
@@ -30,13 +25,6 @@ export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRank
             ))}
           </div>
         )}
-        <label class="ctl">
-          Sort{" "}
-          <select value={sort} onChange={(e) => setSort((e.target as HTMLSelectElement).value as Sort)}>
-            <option value="rank">by rank</option>
-            <option value="lift">by lift</option>
-          </select>
-        </label>
         {families.length > 1 && (
           <label class="ctl">
             Show{" "}
@@ -50,7 +38,6 @@ export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRank
       {RANKING_HELP[ranking.id] && (
         <p class="rhelp">
           <strong>{ranking.label}.</strong> {RANKING_HELP[ranking.id]}
-          {r.rankings.length === 1 && ranking.id === "fingerprint" && r.source !== "local" && " Sort by lift to see the rarer, more noticeable habits first."}
         </p>
       )}
       <ol class="patterns">

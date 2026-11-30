@@ -27,7 +27,7 @@ export function Gallery() {
       <section class="gallery">
         <h2>{index ? index.authors.length : 22} classic authors</h2>
         <p class="note">
-          Each list compares all of the author's books in the corpus with 162 Project Gutenberg books by other authors. <span class="key"><span class="badge lift">×12</span> = used 12 times as often as in the background</span>, <span class="key"><span class="badge cov full">in 7/7 books</span> = found in every book</span>.
+          Each list compares all of the author's books in the corpus with 162 Project Gutenberg books by other authors. <span class="key"><span class="badge lift">×12</span> = most of the author's books use it at least 12 times as often as the background</span>, <span class="key"><span class="badge cov full">in 7/7 books</span> = found in every book</span>.
         </p>
         {err && <p class="error">Could not load the gallery: {err}</p>}
         {!index && !err && <p class="note">Loading…</p>}
@@ -42,7 +42,7 @@ export function Gallery() {
                     {a.preview.map((p) => (
                       <li>
                         <Rendering text={p.rendering} />
-                        {p.lift !== null && <span class="badge lift">{formatLift(p.lift)}</span>}
+                        {p.lift !== null && <span class="badge lift">{p.lowerBound ? "≥" : ""}{formatLift(p.lift)}</span>}
                       </li>
                     ))}
                   </ul>

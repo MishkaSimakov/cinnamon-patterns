@@ -123,7 +123,7 @@ for (const file of readdirSync(from).filter((f) => f.endsWith(".json")).sort()) 
     nBooks: norm.books.length || books.filter((b) => b.author_slug === slug).length,
     tokens: norm.books.reduce((a, b) => a + (b.tokens ?? 0), 0) || null,
     rankings: norm.rankings.map((r) => r.id),
-    preview: previewPatterns(norm).map((p) => ({ rendering: p.rendering, lift: p.lift, booksWith: p.booksWith, nBooks: p.nBooks })),
+    preview: previewPatterns(norm).map((p) => ({ rendering: p.rendering, lift: p.robustLift ?? p.lift, lowerBound: p.liftIsLowerBound, booksWith: p.booksWith, nBooks: p.nBooks })),
   });
   console.log(`${slug}: ${norm.rankings.map((r) => `${r.id} ${r.patterns.length}`).join(", ")}, ${(json.length / 1024).toFixed(0)} KB`);
 }

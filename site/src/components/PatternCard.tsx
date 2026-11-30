@@ -58,12 +58,17 @@ function BookStrip({ p, r }: { p: Pattern; r: AuthorResult }) {
   );
 }
 
+/** Cinnamon lists show the robust lift (reached by ~80 % of the books), others the pooled one. */
+export function shownLift(p: Pattern): number | null {
+  return p.robustLift ?? p.lift;
+}
+
 function liftTitle(p: Pattern): string {
   const parts: string[] = [];
+  if (p.robustLift !== null) parts.push(`about 80% of the books use it at least ${formatLift(p.robustLift)} as often as the background`);
+  if (p.lift !== null) parts.push(`pooled over all books: ${formatLift(p.lift)}`);
   if (p.authorPerMillion !== null && p.backgroundPerMillion !== null) parts.push(`${p.authorPerMillion} per million tokens here vs ${p.backgroundPerMillion} in the background`);
-  else parts.push("rate compared with the background");
   if (p.liftIsLowerBound) parts.push("the background count is only bounded, so this is a lower bound");
-  if (p.robustLift !== null) parts.push(`robust lift, held by most of the books: ${formatLift(p.robustLift)}`);
   return parts.join("; ");
 }
 
@@ -84,9 +89,9 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
         <Rendering text={p.rendering} />
       </div>
       <div class="meta">
-        {p.lift !== null && (
+        {shownLift(p) !== null && (
           <span class="badge lift" title={liftTitle(p)}>
-            {p.liftIsLowerBound ? "≥" : ""}{formatLift(p.lift)}
+            {p.liftIsLowerBound ? "≥" : ""}{formatLift(shownLift(p))}
           </span>
         )}
         {coverage && <span class={p.booksWith === p.nBooks ? "badge cov full" : "badge cov"}>{coverage}</span>}
@@ -119,6 +124,12 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
         <button class="more" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? "Show less" : examples.length > 1 ? `${examples.length - 1} more ${examples.length === 2 ? "example" : "examples"}` : "Details"}
         </button>
+      )}
+      {open && p.attention && p.attention.inChunks >= 10 && (
+        <p class="attn">
+          Offline neural check: passages a classifier relied on overlap this pattern {p.attention.enrichment.toFixed(1)}× as often as
+          chance ({p.attention.inChunks} occurrences checked).
+        </p>
       )}
       {open && p.members.length > 0 && (
         <p class="members">

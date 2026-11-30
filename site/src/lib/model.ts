@@ -35,6 +35,8 @@ export interface Pattern {
   fillers: FillerGroup[];
   members: string[];
   examples: Fragment[];
+  /** offline neural check (engine gallery export), null when absent */
+  attention: { enrichment: number; inChunks: number } | null;
 }
 
 export interface Ranking {
@@ -85,8 +87,8 @@ export const RANKING_LABELS: Record<string, string> = {
 };
 
 export const RANKING_HELP: Record<string, string> = {
-  cinnamon: "Habits a reader would notice: strong lift over general English, present in (nearly) every book.",
-  fingerprint: "What an attribution attack relies on: often frequent function words and constructions, used a little more than usual but reliably.",
+  cinnamon: "Habits a reader would notice: in at least three quarters of the books, and ×N is the lift over general English that about 80% of the books reach.",
+  fingerprint: "What an attribution attack relies on: mostly frequent function words and constructions, used a little more often than usual but very reliably. ×N is the pooled lift.",
 };
 
 /** Canonical ranking id: the engine's v1 "hybrid" ranking is the v2 "fingerprint". */
@@ -272,7 +274,14 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
     fillers: normFillers(first(p, "fillers", "slotFillers", "slots")),
     members,
     examples,
+    attention: normAttention(p.attention),
   };
+}
+
+function normAttention(a: unknown): { enrichment: number; inChunks: number } | null {
+  if (!isObj(a)) return null;
+  const enrichment = num(a.enrichment), inChunks = num(a.inChunks);
+  return enrichment !== null && inChunks !== null ? { enrichment, inChunks } : null;
 }
 
 function patternList(x: unknown): unknown[] | null {
@@ -366,11 +375,7 @@ export function formatLift(x: number | null): string {
   return "×" + x.toFixed(1);
 }
 
-/** The three patterns shown on a gallery card. */
+/** The three patterns shown on a gallery card: the head of the default ranking. */
 export function previewPatterns(r: AuthorResult, k = 3): Pattern[] {
-  const cin = r.rankings.find((x) => x.id === "cinnamon");
-  if (cin) return cin.patterns.slice(0, k);
-  const all = r.rankings[0]?.patterns ?? [];
-  const full = all.filter((p) => p.booksWith !== null && p.nBooks !== null && p.booksWith >= p.nBooks && p.lift !== null);
-  return (full.length >= k ? full : all).slice().sort((a, b) => (b.lift ?? 0) - (a.lift ?? 0)).slice(0, k);
+  return (r.rankings[0]?.patterns ?? []).slice(0, k);
 }

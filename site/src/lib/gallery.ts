@@ -9,7 +9,7 @@ export interface GalleryCard {
   nBooks: number;
   tokens: number | null;
   rankings: string[];
-  preview: { rendering: string; lift: number | null; booksWith: number | null; nBooks: number | null }[];
+  preview: { rendering: string; lift: number | null; lowerBound?: boolean; booksWith: number | null; nBooks: number | null }[];
 }
 
 export interface GalleryIndex {
