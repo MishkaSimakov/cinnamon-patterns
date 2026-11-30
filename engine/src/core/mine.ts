@@ -57,7 +57,7 @@ export interface AnalyzeOptions {
   displayMinTypical: number; // cinnamon display floor on the typical-book lift
   dialectSpeech: number; // share of matches inside quoted speech for a dialect form
   dialectBgRate: number; // a word rarer than this in the background (per token) is non-standard
-  orthographyDemotion: number; // log-lift units taken off spelling-preference entries
+  orthographyAfter: number; // spelling-preference entries rank below this many other entries…
   orthographyExtreme: number; // …unless their typical-book lift reaches this
   /** progress callback: stage name and fraction done in [0, 1] (browser workers) */
   onProgress?: (stage: string, fraction: number) => void;
@@ -93,7 +93,7 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   displayMinTypical: 4,
   dialectSpeech: 0.75,
   dialectBgRate: 5e-6,
-  orthographyDemotion: 1.5,
+  orthographyAfter: 10,
   orthographyExtreme: 50,
 };
 
@@ -806,20 +806,15 @@ export class Session {
       }
       const occ = unionOccurrences(lists);
       const st = occStats(this.extendContext(), occ, rep.template!.slots, bgCount, false, bgBooks, kb, Number.isFinite(kb), hasNoun);
-      let score = st.cin;
+      // rank: a habit by its union; a family (dialect, tags, spelling) is as notable as its best
+      // member, since its weaker forms dilute the union lift the entry displays. Floors use the union.
+      const score = head.kind === "habit" ? st.cin : Math.max(st.cin, head.score);
       out.push({
         ...rep, kind: head.kind, dialect: head.kind === "dialect", tagFamily: head.kind === "tags",
         stats: st, occ, score, speechShare: speechShare(this.docs, occ),
         cluster: { ...rep.cluster, members: [...new Set(members.flatMap((m) => m.cluster.members))] },
         variants: members.map((m) => ({ key: m.key, rendering: renderKey(m.key), count: m.occ.length, note: m.kind === "orthography" ? this.spellingNote(m.template!) : undefined })),
       });
-      void score;
-    }
-    // spelling preferences are usually the publisher's: below the habits unless the lift is extreme
-    for (const c of out) {
-      if (c.kind !== "orthography") continue;
-      const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N) : 0;
-      if (typ < this.opts.orthographyExtreme) c.score -= this.opts.orthographyDemotion;
     }
     out.sort((a, b) => b.score - a.score);
     // display floor on each entry's own (union) numbers
@@ -831,6 +826,16 @@ export class Session {
       const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N) : typicalLift(this.bookCounts(c.cluster.head), this.E, this.bg.C[i], N);
       return robust >= floor && typ >= this.opts.displayMinTypical;
     });
+    // spelling preferences are usually the publisher's: below the first `orthographyAfter` other
+    // entries unless their typical-book lift is extreme
+    const others = kept.filter((c) => c.kind !== "orthography");
+    const cap = others.length ? others[Math.min(others.length, this.opts.orthographyAfter) - 1].score - 1e-6 : Infinity;
+    for (const c of kept) {
+      if (c.kind !== "orthography") continue;
+      const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N) : 0;
+      if (typ < this.opts.orthographyExtreme) c.score = Math.min(c.score, cap);
+    }
+    kept.sort((a, b) => b.score - a.score);
     this.lastCinnamon = kept.slice(0, k);
     this.progress("report", 0.7);
     return this.lastCinnamon;

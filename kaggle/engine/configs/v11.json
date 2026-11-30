@@ -1,0 +1,7 @@
+{
+  "note": "engine v4 reports (v11): same background and eval as v10; families ranked by their best member, spelling entries below the first ten",
+  "steps": [
+    {"name": "reports", "args": ["evaluate", "--reports-only", "--data", "{data}", "--split", "{split}", "--model", "{file:background.bin}", "--cache", "{tmp}/tok", "--out", "{out}/r", "--variant", "cinnamon",
+      "--spans", "{file:spans.jsonl}", "--chunk-index", "{file:chunks-index.json}"]}
+  ]
+}
