@@ -108,6 +108,7 @@ export interface CinnamonCluster {
   speechShare: number;
   variants: { key: string; rendering: string; count: number }[]; // merged entries (incl. this one)
   dialect: boolean;
+  tagFamily?: boolean; // a family of inverted dialogue tags
 }
 
 /** True when every slot of a key is punctuation or the sentence marker (gap allowed). */
@@ -722,6 +723,7 @@ export class Session {
     }
     const items: GroupItem[] = ext.map((r) => ({
       slots: r.template?.slots ?? null, occ: r.occ, score: r.score, topic: r.stats?.topic ?? this.topic[r.cluster.head], dialect: r.dialect,
+      tag: r.template ? this.isDialogueTag(r.template) : false,
     }));
     const groups = groupItems(items, this.E.reduce((a, b) => a + b, 0));
     const out: CinnamonCluster[] = [];
@@ -740,8 +742,9 @@ export class Session {
       const repTopic = items[ext.indexOf(rep)].topic;
       const groupScore = best.score - Math.max(0, maxTopic - repTopic);
       const dialect = members.length > 1 && members.every((m) => m.dialect);
+      const tagGroup = members.length > 1 && members.every((m) => m.template && this.isDialogueTag(m.template));
       const merged: CinnamonCluster = {
-        ...rep, score: groupScore, dialect: dialect || rep.dialect,
+        ...rep, score: groupScore, dialect: dialect || rep.dialect, tagFamily: tagGroup,
         cluster: { ...rep.cluster, members: [...new Set(members.flatMap((m) => m.cluster.members))] },
         variants: members.length > 1 ? members.map((m) => ({ key: m.key, rendering: renderKey(m.key), count: m.occ.length })).sort((x, y) => y.count - x.count) : [],
       };
@@ -760,6 +763,23 @@ export class Session {
     this.lastCinnamon = kept.slice(0, k);
     this.progress("report", 0.7);
     return this.lastCinnamon;
+  }
+
+  /** An inverted dialogue tag: a quote slot directly followed by a verb (", " remarked", "" declared the"). */
+  isDialogueTag(t: Template): boolean {
+    const o = t.occ[0];
+    if (!o) return false;
+    const d = this.docs[o.doc];
+    for (let i = 0; i + 1 < t.slots.length; i++) {
+      const a = t.slots[i], b = t.slots[i + 1];
+      if (a.k !== "lit" || symbols.str[a.sym] !== '"') continue;
+      if (b.k === "abs" && symbols.str[b.sym] === "VERB") return true;
+      if (b.k === "lit") {
+        const p = slotPosition(t.slots, o, i + 1);
+        if (p >= 0 && d.pos[p] === POS_CODE.VERB) return true;
+      }
+    }
+    return false;
   }
 
   /** "elided" for a form like 'tis / ridin', "rare" for a word rare in the background (thet, mebbe), else "". */

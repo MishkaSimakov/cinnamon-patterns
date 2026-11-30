@@ -80,6 +80,7 @@ export interface GroupItem {
   score: number;
   topic: number;
   dialect: boolean; // speech ≥ 0.9 and an elided / non-standard spelling
+  tag?: boolean; // an inverted dialogue tag (closing quote + verb: , " remarked / " declared the)
 }
 
 /** Union-find grouping; returns arrays of item indices, best group first is not implied. */
@@ -97,8 +98,10 @@ export function groupItems(items: GroupItem[], totalTokens: number, overlap = 0.
   const join = (a: number, b: number) => { const x = find(a), y = find(b); if (x !== y) parent[Math.max(x, y)] = Math.min(x, y); };
   const sig = items.map((it) => (it.slots ? signature(it.slots) : null));
   const firstDialect = items.findIndex((it) => it.dialect);
+  const firstTag = items.findIndex((it) => it.tag);
   for (let i = 0; i < n; i++) {
     if (items[i].dialect && firstDialect >= 0) join(firstDialect, i);
+    if (items[i].tag && !items[i].dialect && firstTag >= 0 && !items[firstTag].dialect) join(firstTag, i);
     for (let j = 0; j < i; j++) {
       if (sig[i] && sig[i] === sig[j] && sig[i]!.startsWith("c:")) { join(i, j); continue; }
       const small = items[i].occ.length <= items[j].occ.length ? i : j;

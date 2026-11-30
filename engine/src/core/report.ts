@@ -150,11 +150,18 @@ export function cinnamonPatterns(session: Session, k: number): PatternReport[] {
     let fam = cc.steps.length ? "X" : session.keys[h].slice(0, 1);
     const fillers = fillersOf(session.docs, cc.template);
     let key = cc.key, rendering = renderKey(cc.key);
+    // group renderings lead with the representative (whose numbers the entry shows)
+    const lead = [cc.variants.find((v) => v.key === cc.key), ...cc.variants.filter((v) => v.key !== cc.key)].filter((v): v is { key: string; rendering: string; count: number } => !!v);
     if (cc.dialect && cc.variants.length > 1) {
       // one entry for the author's eye-dialect; the forms are the variant fillers
       fam = "D";
-      key = "D:" + cc.variants.slice(0, 4).map((v) => v.key.slice(2)).join(" | ");
-      rendering = "dialect: " + cc.variants.slice(0, 3).map((v) => v.rendering).join(" · ");
+      key = "D:" + lead.slice(0, 4).map((v) => v.key.slice(2)).join(" | ");
+      rendering = "dialect: " + lead.slice(0, 3).map((v) => v.rendering).join(" · ");
+    } else if (cc.tagFamily && cc.variants.length > 1) {
+      // one entry for the author's inverted dialogue tags ("…," remarked the X)
+      fam = "T";
+      key = "T:" + lead.slice(0, 4).map((v) => v.key.slice(2)).join(" | ");
+      rendering = "dialogue tags: " + lead.slice(0, 3).map((v) => v.rendering).join(" · ");
     }
     if (cc.variants.length > 1) {
       fillers.unshift({

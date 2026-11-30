@@ -86,6 +86,19 @@ describe("variant grouping", () => {
   });
 });
 
+describe("dialogue-tag family", () => {
+  it("groups inverted tags that follow different punctuation into one entry", () => {
+    const lit = (w: string): Slot => ({ k: "lit", sym: symbols.id(w) });
+    const occ = (s: number): TOcc[] => [{ doc: 0, start: s, end: s + 3, gs: -1, ge: -1 }];
+    const g = groupItems([
+      { slots: [lit('"'), lit("declared"), lit("the")], occ: occ(10), score: 3, topic: 0, dialect: false, tag: true },
+      { slots: [lit("?"), lit('"'), lit("asked"), lit("the")], occ: occ(60), score: 2, topic: 0, dialect: false, tag: true },
+      { slots: [lit("so"), lit("the")], occ: occ(120), score: 1, topic: 0, dialect: false },
+    ], 100000);
+    expect(g.length).toBe(2);
+  });
+});
+
 describe("topic penalty and display number", () => {
   it("penalises scene clumping and bursty background nouns, not spread habits", () => {
     const cp = DEFAULT_CINNAMON;
