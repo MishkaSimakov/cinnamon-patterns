@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync, readdirSy
 import { cpus } from "node:os";
 import { dirname, join, basename, extname } from "node:path";
 import { Worker } from "node:worker_threads";
-import { deserializeDoc, serializeDoc, tokenize, type Doc } from "../core/index.js";
+import { deserializeDoc, serializeDoc, tokenize, TOKENIZER_VERSION, type Doc } from "../core/index.js";
 
 export interface BookRow {
   path: string;
@@ -65,7 +65,7 @@ export interface TokenizeJob {
 
 function cacheKey(path: string): string {
   const st = statSync(path);
-  return createHash("sha1").update(`${path}|${st.size}|${st.mtimeMs}|v1`).digest("hex").slice(0, 16);
+  return createHash("sha1").update(`${path}|${st.size}|${st.mtimeMs}|v1`).digest("hex").slice(0, 16) + "-t" + TOKENIZER_VERSION;
 }
 
 const IS_BUNDLE = import.meta.url.endsWith(".mjs");

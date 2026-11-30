@@ -8,7 +8,7 @@
 // μ = C / N. Patterns below threshold are absent: their background count is known only to be
 // < T_family (a rule shared with Blatt's "≥ 1 per million words in the reference corpus").
 import { enumerate, specFamily, type LatticeConfig, DEFAULT_LATTICE, FAMILY_NAMES } from "./lattice.js";
-import type { Doc } from "./tokenize.js";
+import { type Doc, TOKENIZER_VERSION } from "./tokenize.js";
 
 export const MODEL_VERSION = 1;
 
@@ -25,6 +25,7 @@ export interface BackgroundHeader {
   familyCounts: Record<string, number>;
   books?: string[];
   built?: string;
+  tokenizer?: number; // TOKENIZER_VERSION used to build the model
 }
 
 const K_MIN_LOG = Math.log(1e-3);
@@ -461,7 +462,7 @@ export class BackgroundBuilder {
     const header: BackgroundHeader = {
       version: MODEL_VERSION, lattice: this.lattice, chunkLen: this.chunkLen, thresholds,
       nTokens: N, nBooks: Nb, nChunks: Nc, bookExposures: this.exposures, invExposureMean: invE,
-      familyCounts, books: this.names, ...extra,
+      familyCounts, books: this.names, tokenizer: TOKENIZER_VERSION, ...extra,
     };
     return new BackgroundModel(header, keys, fp, C, Db, Dc, qkb, qkc);
   }

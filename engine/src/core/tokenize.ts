@@ -47,10 +47,21 @@ function nlp(): Nlp {
   return nlpInstance;
 }
 
-/** Same-length text normalisation applied before tagging (offsets stay valid). */
+/** Version of the token stream; stored in background models built with it. */
+export const TOKENIZER_VERSION = 2;
+
+/**
+ * Same-length text normalisation applied before tagging (offsets stay valid). Removes Gutenberg
+ * transcription conventions that differ between editions and would act as book shortcuts:
+ * `_italics_` markers, `[12]` footnote marks, and hyphenated "to-day / to-morrow / to-night"
+ * (→ "today " etc.). Quote and dash variants are unified at token level (canonicalPunct).
+ */
 export function prenormalize(text: string): string {
-  // Gutenberg italics markers and line-ornament asterisks are edition artefacts.
-  return text.replace(/_/g, " ").replace(/\r/g, " ");
+  return text
+    .replace(/_/g, " ")
+    .replace(/\r/g, " ")
+    .replace(/\[\d{1,3}\]/g, (m) => " ".repeat(m.length))
+    .replace(/\b([Tt])o-(day|morrow|night)\b/g, (_m, t: string, w: string) => t + "o" + w + " ");
 }
 
 const SKIP_TYPES = new Set(["tabCRLF", "space"]);

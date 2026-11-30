@@ -38,8 +38,8 @@ export const PUNCT_SYMBOLS: ReadonlySet<string> = new Set(PUNCT);
 export function canonicalPunct(raw: string): string | null {
   if (/^[-‐‑‒–—―]{2,}$/.test(raw) || raw === "—" || raw === "―" || raw === "–") return "—";
   if (raw === "-" || raw === "‐" || raw === "‑") return "-";
-  if (/^[“”"«»„]$/.test(raw) || raw === "``" || raw === "''") return '"';
-  if (/^[‘’'`]$/.test(raw)) return "'";
+  // all quotation marks, double or single, curly or straight, are one symbol: editions differ
+  if (/^[“”"«»„‘’'`]$/.test(raw) || raw === "``" || raw === "''") return '"';
   if (/^\.{2,}$/.test(raw) || raw === "…" || /^(\. ?){2,}\.$/.test(raw)) return "...";
   if (/^[.,;:!?()[\]*&]$/.test(raw)) return raw;
   if (/^[!?]{2,}$/.test(raw)) return raw[0];
