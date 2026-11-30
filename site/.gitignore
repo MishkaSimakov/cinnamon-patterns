@@ -1,5 +1,5 @@
 node_modules/
 dist/
-# background model: a GitHub Release asset (tag background-v1), fetched at build time
+# background model: a GitHub Release asset (tag in .github/workflows/pages.yml), fetched at build time
 *.bin
 *.bin.gz

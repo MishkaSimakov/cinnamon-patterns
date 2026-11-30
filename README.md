@@ -38,7 +38,7 @@ engine in a Web Worker (nothing is uploaded). It imports the engine's browser-sa
 ```sh
 cd engine && pnpm install                     # the site compiles the engine sources
 cd ../site && pnpm install
-gh release download background-v1 --pattern background.bin.gz --dir public   # model, not committed
+gh release download background-v2 --pattern background.bin.gz --dir public   # model, not committed
 pnpm dev                                      # http://localhost:5173/cinnamon-patterns/
 pnpm build                                    # → dist/
 node scripts/gallery.ts --from <dir>          # rebuild public/gallery from per-author JSON

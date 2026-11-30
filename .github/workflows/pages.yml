@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BACKGROUND_TAG: background-v1
+  BACKGROUND_TAG: background-v2
 
 jobs:
   build:
