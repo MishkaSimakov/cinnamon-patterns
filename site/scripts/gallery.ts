@@ -138,7 +138,7 @@ for (const { dir, file } of inputs) {
     nBooks: norm.books.length || books.filter((b) => b.author_slug === slug).length,
     tokens: norm.books.reduce((a, b) => a + (b.tokens ?? 0), 0) || null,
     rankings: norm.rankings.map((r) => r.id),
-    preview: previewPatterns(norm).map((p) => ({ rendering: p.rendering, family: p.family, lift: p.typicalLift ?? p.robustLift ?? p.lift, lowerBound: p.liftIsLowerBound, booksWith: p.booksWith, nBooks: p.nBooks })),
+    preview: previewPatterns(norm).map((p) => ({ rendering: p.rendering, family: p.family, lift: p.typicalLift ?? p.robustLift ?? p.lift, lowerBound: p.liftIsLowerBound, rare: p.bgRare, booksWith: p.booksWith, nBooks: p.nBooks })),
     ...(extraInfo.has(slug) ? { extra: true, ...extraInfo.get(slug) } : {}),
   });
   console.log(`${slug}${extraInfo.has(slug) ? " (extra)" : ""}: ${norm.rankings.map((r) => `${r.id} ${r.patterns.length}`).join(", ")}, ${(json.length / 1024).toFixed(0)} KB`);

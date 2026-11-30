@@ -236,3 +236,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1.2rem 3rem; }
 .sep { color: var(--ink3); }
 .variants { font-size: 0.95rem; }
 .variant small { font: 0.7rem var(--sans); color: var(--ink3); font-style: normal; }
+
+/* engine 0.4: lifts resting on < 5 background hits, and spelling-preference entries */
+.badge.lift.rare { font-style: italic; }
+.badge.ortho { background: transparent; border: 1px dashed currentColor; opacity: 0.8; }

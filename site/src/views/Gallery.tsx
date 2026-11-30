@@ -15,7 +15,7 @@ function Cards({ authors }: { authors: GalleryCard[] }) {
               {a.preview.map((p) => (
                 <li>
                   <PatternHead rendering={p.rendering} family={p.family} maxForms={1} />
-                  {p.lift !== null && <span class="badge lift">{p.lowerBound ? "≥" : ""}{formatLift(p.lift)}</span>}
+                  {p.rare ? <span class="badge lift rare">almost absent</span> : p.lift !== null && <span class="badge lift">{p.lowerBound ? "≥" : ""}{formatLift(p.lift)}</span>}
                 </li>
               ))}
             </ul>

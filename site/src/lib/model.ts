@@ -31,6 +31,11 @@ export interface Pattern {
   typicalLift: number | null;
   /** engine 0.3: share of the matches inside quoted dialogue (0–1) */
   speechShare: number | null;
+  /** engine 0.4: background hits behind the lift; bgRare = too few (< 5) to quote a number */
+  bgHits: number | null;
+  bgRare: boolean;
+  /** engine 0.4: habit | dialect | tags | orthography */
+  kind: string | null;
   booksWith: number | null;
   nBooks: number | null;
   authorPerMillion: number | null;
@@ -272,6 +277,9 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
     robustLift: num(first(p, "robustLift")) ?? num(first(cin, "robustLift")),
     typicalLift: num(first(p, "typicalLift")) ?? num(first(cin, "typicalLift")),
     speechShare: num(first(p, "speechShare")) ?? num(first(cin, "speechShare")),
+    bgHits: num(first(p, "bgHits")),
+    bgRare: first(p, "bgRare") === true,
+    kind: str(first(p, "kind")),
     booksWith,
     nBooks: nBooks ?? nBooksDefault,
     authorPerMillion: num(first(p, "authorPerMillion", "perMillion", "authorPm")),

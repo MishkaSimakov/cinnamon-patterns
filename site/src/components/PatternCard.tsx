@@ -11,6 +11,7 @@ const FAMILY: Record<string, string> = {
   X: "extended template",
   D: "character voice / dialect",
   T: "dialogue tags",
+  O: "spelling preference",
 };
 
 export function familyLabel(f: string | null): string {
@@ -82,7 +83,7 @@ function SpeechBadge({ share }: { share: number | null }) {
   return <span class={`badge speech ${share >= 0.75 ? "dlg" : "nar"}`} title={`${Math.round(share * 100)}% of the matches are inside quoted dialogue`}>{label}</span>;
 }
 
-const isGroup = (family: string | null | undefined) => family === "D" || family === "T";
+const isGroup = (family: string | null | undefined) => family === "D" || family === "T" || family === "O";
 
 /** A pattern's head; dialect (D) and dialogue-tag (T) entries get a kind label before their forms. */
 export function PatternHead({ rendering, family, maxForms = 3 }: { rendering: string; family?: string | null; maxForms?: number }) {
@@ -114,9 +115,18 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
         <PatternHead rendering={p.rendering} family={p.family} />
       </div>
       <div class="meta">
-        {shownLift(p) !== null && (
+        {p.bgRare ? (
+          <span class="badge lift rare" title={`${p.bgHits ?? 0} hits in the 162 background books: too few to quote a ratio. ${liftTitle(p)}`}>
+            almost absent in general English
+          </span>
+        ) : shownLift(p) !== null && (
           <span class="badge lift" title={liftTitle(p)}>
             {p.liftIsLowerBound ? "≥" : ""}{formatLift(shownLift(p))}
+          </span>
+        )}
+        {(p.kind === "orthography" || p.family === "O") && (
+          <span class="badge ortho" title="Both spellings are common in general English; the choice is often the publisher's house style, not the author's.">
+            spelling, often the publisher's
           </span>
         )}
         {coverage && <span class={p.booksWith === p.nBooks ? "badge cov full" : "badge cov"}>{coverage}</span>}
