@@ -277,7 +277,7 @@ cd engine && pnpm install && pnpm test
 node scripts/bundle.mjs                        # → dist/cinnamon.mjs
 node dist/cinnamon.mjs build-background --data ../data --split ../corpus/split.csv --out bg.bin.gz
 # or take the prebuilt model the site uses:
-gh release download background-v2 --pattern background.bin.gz --output bg.bin.gz
+gh release download background-v3 --pattern background.bin.gz --output bg.bin.gz
 ```
 
 **Analyse your own texts.** Put one `.txt` file per book in a folder (at least 2 books, 3 or more
@@ -316,7 +316,7 @@ The neural kernels are bundled first; the commands are in [docs/neural.md](docs/
 ```sh
 cd engine && pnpm install                      # the site compiles the engine sources
 cd ../site && pnpm install
-gh release download background-v2 --pattern background.bin.gz --dir public   # model, not committed
+gh release download background-v3 --pattern background.bin.gz --dir public   # model, not committed
 pnpm dev                                       # http://localhost:5173/cinnamon-patterns/
 pnpm build                                     # → dist/
 node scripts/gallery.ts --from <dir>           # rebuild public/gallery from per-author JSON
