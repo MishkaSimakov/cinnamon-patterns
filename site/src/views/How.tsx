@@ -97,6 +97,18 @@ export function How() {
         small words and punctuation, used a little more often than usual but very reliably; its ×N is the plain pooled lift.
       </p>
 
+      <h2>Habits and subject matter</h2>
+      <p>
+        Some words come back in every book of an author because of what the books are about: Zane Grey's <em>hoofs</em> and{" "}
+        <em>tracks</em>, Melville's <em>sailor</em> and <em>ashore</em>, Baum's <em>palace</em> and <em>magic</em>. They are consistent,
+        so they are not series vocabulary, but they are subject matter, not habits of language. A pattern goes to the collapsed{" "}
+        <strong>Recurring subject matter</strong> section when its only content word is a thing, being, place or group in{" "}
+        <a href="https://wordnet.princeton.edu/">WordNet</a>'s noun classes and the word alone is used at least three times as often as
+        in general English. Abstract nouns (<em>misgiving</em>), rare synonyms of common words (<em>edifice</em> for building: a choice
+        of words) and everyday person nouns (<em>girl</em>, <em>captain</em>) stay habits, and so do constructions around a noun
+        (<em>hand upon</em>).
+      </p>
+
       <h2>The background</h2>
       <p>
         “General English” here is 162 Project Gutenberg books by other authors (18.3 million tokens). The site ships it as a model of
@@ -109,12 +121,12 @@ export function How() {
 
       <h2>Does it work?</h2>
       <p>
-        Mined on some of an author's books and tested on held-out ones, the top 30 patterns recognise 1000-token passages of the
-        author with an average AUC over the 22 authors of 0.887 for the cinnamon ranking and 0.902 for the fingerprint; Zeta, a classic
-        stylometry method, reaches 0.908. Of those top-30 patterns, 1.2% (cinnamon) and 0.6% (fingerprint) are names or
-        concentrated in one book, against 9.8% for Zeta. Mined on one series and tested on the author's other books, cinnamon reaches
-        0.862 on average and the fingerprint 0.877 (Barsoom 0.955, Holmes 0.803 for cinnamon); Tom Sawyer, narrated in Huck's
-        dialect, stays the failure (cinnamon 0.620). In a blind test on seven W. W. Jacobs books outside the corpus, the list opens
+        Mined on some of an author's books and tested on held-out ones, the top 30 habits recognise 1000-token passages of the
+        author with an average AUC over the 22 authors of 0.891 and the fingerprint 0.905; Zeta, a classic stylometry method,
+        reaches 0.909. Of those top-30 patterns, 1.8% (habits) and 0.6% (fingerprint) are names or concentrated in one book,
+        against 9.5% for Zeta; the subject-matter list alone is far leakier (22%), which is why it is kept apart. Mined on one
+        series and tested on the author's other books, the habits reach 0.865 on average and the fingerprint 0.873 (Barsoom 0.958,
+        Holmes 0.796 for the habits); Tom Sawyer, narrated in Huck's dialect, stays the failure (0.623). In a blind test on seven W. W. Jacobs books outside the corpus, the list opens
         with his mock-formal dialogue tags (<em>“…?” inquired the</em>), <em>, at last.</em> and the night-watchman's dialect
         (<em>'im, o', 'ad</em>).
       </p>

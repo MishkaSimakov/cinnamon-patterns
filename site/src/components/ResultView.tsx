@@ -1,5 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
-import { type AuthorResult, RANKING_HELP } from "../lib/model.ts";
+import { type AuthorResult, RANKING_HELP, SUBJECT_HELP } from "../lib/model.ts";
 import { familyLabel, PatternCard } from "./PatternCard.tsx";
 
 export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRanking?: string }) {
@@ -35,6 +35,7 @@ export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRank
           </label>
         )}
       </div>
+      {ranking.id === "cinnamon" && r.subject.length > 0 && <h2 class="section">Habits</h2>}
       {RANKING_HELP[ranking.id] && (
         <p class="rhelp">
           <strong>{ranking.label}.</strong> {RANKING_HELP[ranking.id]}
@@ -45,6 +46,15 @@ export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRank
       </ol>
       {list.length > limit && (
         <button class="showall" onClick={() => setLimit(list.length)}>Show all {list.length}</button>
+      )}
+      {ranking.id === "cinnamon" && r.subject.length > 0 && (
+        <details class="subject">
+          <summary><h3>Recurring subject matter <span class="count">{r.subject.length}</span></h3></summary>
+          <p class="note">{SUBJECT_HELP}</p>
+          <ol class="patterns">
+            {r.subject.map((p, i) => <PatternCard key={`subject-${i}`} p={p} rank={i + 1} r={r} />)}
+          </ol>
+        </details>
       )}
       {r.absent.length > 0 && (
         <div class="absent">

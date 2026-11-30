@@ -73,6 +73,8 @@ export interface AuthorResult {
   name: string;
   books: BookInfo[];
   rankings: Ranking[];
+  /** engine 0.5: recurring subject matter, kept apart from the habits (cinnamon list) */
+  subject: Pattern[];
   absent: AbsentWord[];
   engine: string | null;
   source: string | null;
@@ -94,6 +96,9 @@ export const RANKING_LABELS: Record<string, string> = {
   fingerprint: "Fingerprint",
   hybrid: "Fingerprint",
 };
+
+/** One line above the collapsed subject-matter section. */
+export const SUBJECT_HELP = "Things, beings and places this author keeps writing about in every book (classes from WordNet). They are consistent, so they are not series vocabulary, but they are subject matter rather than language habits, so they are kept out of the list above.";
 
 export const RANKING_HELP: Record<string, string> = {
   cinnamon: "Habits a reader would notice, found in at least three quarters of the books. ×N: in a typical book, N times as often as in general English.",
@@ -354,6 +359,11 @@ export function normalizeResult(raw: unknown, opts: { slug?: string; name?: stri
     label: RANKING_LABELS[id] ?? id,
     patterns: list.map((p) => normPattern(p, books, nBooksDefault)).filter((p): p is Pattern => p !== null),
   })).filter((r) => r.patterns.length);
+  let subjectRaw = patternList(raw.subject);
+  if (!subjectRaw && isObj(raw.reports)) {
+    for (const v of Object.values(raw.reports)) if (isObj(v) && Array.isArray(v.subject)) { subjectRaw = v.subject; break; }
+  }
+  const subject = (subjectRaw ?? []).map((p) => normPattern(p, books, nBooksDefault)).filter((p): p is Pattern => p !== null);
   let absentRaw = first(raw, "absent", "unattested", "absentWords");
   if (absentRaw === undefined && isObj(raw.reports)) {
     for (const v of Object.values(raw.reports)) if (isObj(v) && Array.isArray(v.unattested)) { absentRaw = v.unattested; break; }
@@ -371,6 +381,7 @@ export function normalizeResult(raw: unknown, opts: { slug?: string; name?: stri
     name: opts.name ?? str(first(raw, "name", "authorName")) ?? (typeof raw.author === "string" && raw.author !== rawSlug ? raw.author : null) ?? (slug ? titleFromSlug(slug) : "Your texts"),
     books,
     rankings,
+    subject,
     absent,
     engine: str(raw.engine),
     source: str(first(raw, "source", "format")),

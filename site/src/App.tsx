@@ -63,7 +63,7 @@ export function App() {
       <main>{body}</main>
       <footer class="foot">
         <p>
-          Open source on <a href={REPO}>GitHub</a> (MIT). Books from Project Gutenberg. No cookies, no analytics: your texts are analysed in your browser and never uploaded.
+          Open source on <a href={REPO}>GitHub</a> (MIT). Books from Project Gutenberg. Word classes from <a href="https://wordnet.princeton.edu/">WordNet 3.0</a> (© 2006 Princeton University). No cookies, no analytics: your texts are analysed in your browser and never uploaded.
         </p>
       </footer>
     </>

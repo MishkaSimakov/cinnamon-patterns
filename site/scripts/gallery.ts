@@ -107,6 +107,7 @@ function compactReport(rep: Obj, slug: string): Obj {
     books: rep.books.map((b: Obj) => ({ id: b.name, tokens: b.tokens })),
     background: rep.background,
     rankings,
+    ...(Array.isArray(rep.subject) ? { subject: rep.subject.slice(0, TOP).map((p: Obj) => compactPattern(p, bookIds)) } : {}),
     absent: rep.unattested.map((u: Obj) => ({ word: u.word, count: u.count, booksWith: u.booksWith })),
   };
 }
@@ -141,7 +142,7 @@ for (const { dir, file } of inputs) {
     preview: previewPatterns(norm).map((p) => ({ rendering: p.rendering, family: p.family, lift: p.typicalLift ?? p.robustLift ?? p.lift, lowerBound: p.liftIsLowerBound, rare: p.bgRare, booksWith: p.booksWith, nBooks: p.nBooks })),
     ...(extraInfo.has(slug) ? { extra: true, ...extraInfo.get(slug) } : {}),
   });
-  console.log(`${slug}${extraInfo.has(slug) ? " (extra)" : ""}: ${norm.rankings.map((r) => `${r.id} ${r.patterns.length}`).join(", ")}, ${(json.length / 1024).toFixed(0)} KB`);
+  console.log(`${slug}${extraInfo.has(slug) ? " (extra)" : ""}: ${norm.rankings.map((r) => `${r.id} ${r.patterns.length}`).join(", ")}, subject ${norm.subject.length}, ${(json.length / 1024).toFixed(0)} KB`);
 }
 for (const f of readdirSync(out)) {
   const slug = f.replace(/\.json$/, "");
