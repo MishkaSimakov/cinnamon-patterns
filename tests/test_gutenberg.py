@@ -111,3 +111,90 @@ def test_clean_magazine_story():
     assert "Transcriber" not in out and "kept as is" not in out
     # the default (training corpus) cleaning is unchanged
     assert g.clean(STORY).startswith("MISSING LINK")
+
+
+PULP = f"""*** START OF THE PROJECT GUTENBERG EBOOK PULP ***
+
+THE GUN
+
+By PHILIP K. DICK
+
+Illustrated by HERMAN VESTAL
+
+Extensive research did not uncover any evidence that the U.S.
+copyright on this publication was renewed.
+
+The Captain peered into the eyepiece. {PROSE}
+
+*** END OF THE PROJECT GUTENBERG EBOOK PULP ***
+"""
+
+
+def test_clean_magazine_drops_copyright_note():
+    out = g.clean(PULP, magazine=True)
+    assert out.startswith("The Captain peered")
+    assert "copyright" not in out.lower() and "DICK" not in out
+
+
+def test_source_year():
+    assert g.source_year(STORY) == 1959
+    assert g.source_year(BOOK) is None
+
+
+PROLOGUE = f"""*** START OF THE PROJECT GUTENBERG EBOOK PROLOGUE ***
+
+HE WALKED
+AROUND THE HORSES
+
+BY H. BEAM PIPER
+
+_This tale is based on an authenticated,
+documented fact._
+
+_In November 1809, an Englishman vanished._
+
+_He was en route to Hamburg from Vienna._
+
+[Sidenote: An editor's sidenote.]
+
+<i>Nobody saw him again.</i>
+
+The letter began. {PROSE}
+
+*** END OF THE PROJECT GUTENBERG EBOOK PROLOGUE ***
+"""
+
+
+def test_clean_magazine_keeps_italic_prologue():
+    out = g.clean(PROLOGUE, magazine=True)
+    assert out.startswith("In November 1809")  # the blurb goes, the prologue stays
+    assert "Nobody saw him again." in out and "<i>" not in out and "_" not in out
+    assert "Sidenote" not in out and "PIPER" not in out
+
+
+PARAS = "\n\n".join([PROSE] * 20)
+
+INDENTED = f"""*** START OF THE PROJECT GUTENBERG EBOOK INDENTED ***
+
+                SECURITY
+
+                By POUL ANDERSON
+
+            In a world where Security is all-important,
+            nothing can ever be secure.
+
+It had been a tough day at the lab. {PARAS}
+
+          Brion Brandd was sent in at the
+  eleventh hour, on the back cover.
+
+               THE END
+
+*** END OF THE PROJECT GUTENBERG EBOOK INDENTED ***
+"""
+
+
+def test_clean_magazine_drops_indented_blurbs():
+    out = g.clean(INDENTED, magazine=True)
+    assert out.startswith("It had been a tough day")
+    assert "Security is" not in out and "back cover" not in out and "THE END" not in out
