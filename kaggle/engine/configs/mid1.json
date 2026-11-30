@@ -1,0 +1,6 @@
+{
+  "note": "mid-century background (mid1): engine 0.5, tokenizer 5, built from the mid train split (526 texts, cinnamon-corpus-mid)",
+  "steps": [
+    {"name": "build-mid", "args": ["build-background", "--data", "{data:cinnamon-corpus-mid}", "--split", "{file:mid_split.csv}", "--out", "{out}/background-mid.bin.gz", "--cache", "{tmp}/tok-mid"]}
+  ]
+}

@@ -103,7 +103,11 @@ export async function evalCmd(args: ReturnType<typeof parseArgs>): Promise<void>
     doRun("heldout", a, train, test, "");
   }
   if (!args["no-series"]) {
-    for (const { author, series } of SERIES_RUNS) {
+    // --series author:Series,author:Series overrides the classic runs (e.g. the mid-century corpus)
+    const seriesRuns = args.series
+      ? String(args.series).split(",").map((x) => ({ author: x.slice(0, x.indexOf(":")), series: x.slice(x.indexOf(":") + 1) }))
+      : SERIES_RUNS;
+    for (const { author, series } of seriesRuns) {
       if (!authors.includes(author)) continue;
       const inS = docIdx((r) => r.author === author && r.series === series);
       const outS = docIdx((r) => r.author === author && r.series !== series);

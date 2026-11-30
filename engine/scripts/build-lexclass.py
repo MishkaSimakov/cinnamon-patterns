@@ -26,6 +26,8 @@ TOPICAL = {"noun.animal", "noun.artifact", "noun.object", "noun.location", "noun
            "noun.food", "noun.substance", "noun.group", "noun.person"}
 # WordNet files these as adverbs (ashore) or under noun.cognition (magic, as a field like science)
 EXTRA_TOPICAL = {"ashore", "aboard", "overboard", "afloat", "magic", "magical", "sorcery", "witchcraft"}
+# no plain synonym in WordNet (its synset is {personage} alone), but a literary word choice
+EXTRA_ABSTRACT = {"personage", "personages"}
 SYNONYM_FACTOR = 3  # a true synonym this many times as frequent makes the word a choice
 MIN_BG = 2  # keep surface forms seen at least this often in the background books
 PERSON_COMMON = 1000  # person nouns this frequent in the background (18.3M tokens) are referents
@@ -40,6 +42,7 @@ for line in open(f"{wn}/lexnames"):
 
 synset_lex = {}  # noun offset -> lexname
 synset_words = {}
+synset_hyper = {}  # noun offset -> hypernym offsets
 for line in open(f"{wn}/data.noun", encoding="latin-1"):
     if line.startswith("  "):
         continue
@@ -47,6 +50,9 @@ for line in open(f"{wn}/data.noun", encoding="latin-1"):
     off, lexn, n = f[0], int(f[1]), int(f[3], 16)
     synset_lex[off] = lexnames[lexn]
     synset_words[off] = [f[4 + 2 * i].lower() for i in range(n)]
+    k = 4 + 2 * n
+    npt = int(f[k])
+    synset_hyper[off] = [f[k + 2 + 4 * j] for j in range(npt) if f[k + 1 + 4 * j] in ("@", "@i") and f[k + 3 + 4 * j] == "n"]
 
 senses = defaultdict(list)  # lemma -> [(offset, sense_no, tag_cnt)] nouns
 other_tags = Counter()  # lemma -> tag count of non-noun senses
@@ -125,6 +131,28 @@ def verb_form(w):
     return False
 
 
+def sense_share(lemma, off):
+    """How often a lemma means synset `off`: its tagged share, at least an even split over its
+    noun senses ("course" is rarely a path; "countenance" is a face half the time)."""
+    ss = senses.get(lemma, [])
+    if not ss or not any(o == off for o, _, _ in ss):
+        return 0.0
+    tot = sum(c for _, _, c in ss)
+    tagged = sum(c for o, _, c in ss if o == off) / tot if tot else 0.0
+    return max(tagged, 1 / len(ss))
+
+
+def plain_word_freq(off, w):
+    """Most frequent single-word lemma of synset `off` other than w, weighted by how often that
+    lemma means this synset (background frequency x sense share)."""
+    best = 0.0
+    for syn in synset_words.get(off, []):
+        if syn == w or not re.fullmatch(r"[a-z]+", syn):
+            continue
+        best = max(best, lemma_freq(syn) * sense_share(syn, off))
+    return best
+
+
 def main_sense(w):
     s = sorted(senses[w], key=lambda x: x[1])
     return s[0][0] if s else None
@@ -156,14 +184,14 @@ for w in senses:
         c = "H"
         stats["common person"] += 1
     if c == "T":
+        # rare synonym: the synset's most frequent plain lemma (in this sense) is far more common
+        # (visage ~ countenance, garb ~ dress, edifice ~ building, steed ~ horse)
         f = lemma_freq(w)
-        for syn in synset_words[off]:
-            if syn == w or not re.fullmatch(r"[a-z]+", syn) or main_sense(syn) != off:
-                continue
-            if lemma_freq(syn) >= SYNONYM_FACTOR * max(f, 1) and lemma_freq(syn) >= 50:
-                c = "H"
-                stats["rare synonym"] += 1
-                break
+        alt = plain_word_freq(off, w)
+        if alt >= SYNONYM_FACTOR * max(f, 1) and alt >= 50:
+            c = "H"
+            stats["rare synonym"] += 1
+
     stats[c] += 1
     for form in {w} | plurals(w):
         if freq[form] >= MIN_BG and (form not in cls or (cls[form].islower() and not minor)):
@@ -171,6 +199,8 @@ for w in senses:
 
 for w in EXTRA_TOPICAL:
     cls.pop(w, None)
+for w in EXTRA_ABSTRACT:
+    cls[w] = "H"
 t = " ".join(sorted(w for w, c in cls.items() if c in "Tt"))
 h = " ".join(sorted(w for w, c in cls.items() if c in "Hh"))
 always = " ".join(sorted(EXTRA_TOPICAL))

@@ -93,6 +93,8 @@ export interface ExtendContext {
   E: ArrayLike<number>;
   L: number; // chunk length for the within-author penalty
   cp: CinnamonParams;
+  /** text unit of each document (short texts binned; see textUnits) */
+  unitOf?: ArrayLike<number>;
   minShare: number; // an extension keeps at least this share of the current occurrences
   maxLen: number; // max template length in tokens (gap counts as one)
   maxSteps: number;
@@ -181,7 +183,7 @@ export function occStats(
   for (let j = 0; j < y.length; j++) y[j] /= chunkE[j];
   const kw = kruskalEpsilon2(y, chunkDoc, n);
   const N = ctx.bg.header.nTokens;
-  const cb = cinnamonBook(counts, ctx.E, bgCount, N, ctx.cp);
+  const cb = cinnamonBook(counts, ctx.E, bgCount, N, ctx.cp, ctx.unitOf);
   const topic = topicPenalty(pres.presence, pres.expected, kb, bgCount, nounOnly, ctx.cp, speechShare(ctx.docs, occ), hasNoun);
   const punctOnly = slots.every((sl) => sl.k === "gap" || (sl.k === "lit" && (symbols.str[sl.sym] === BOUNDARY || /^[^\p{L}\p{N}]+$/u.test(symbols.str[sl.sym]))));
   if (punctOnly && bgCount / N < (ctx.punctMinBgRate ?? 0)) cb.ok = false;

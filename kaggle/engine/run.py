@@ -4,8 +4,9 @@ Inputs (attached datasets, located by file name under /kaggle/input):
   manifest.csv + corpus/raw/...   dataset <user>/cinnamon-corpus
   cinnamon.mjs, split.csv,        dataset <user>/cinnamon-engine (staged by scripts/kaggle_engine_dataset.sh)
   engine-config.json              steps to run: {"steps": [{"name": ..., "args": [...]}, ...]}
-Placeholders in args: {data} corpus root, {split} split.csv, {out} /kaggle/working, {tmp} scratch,
-{file:NAME} any attached input file by name (e.g. neural spans staged with the engine).
+Placeholders in args: {data} corpus root (dataset cinnamon-corpus), {data:NAME} corpus root of the
+attached dataset NAME (e.g. cinnamon-corpus-mid), {split} split.csv, {out} /kaggle/working,
+{tmp} scratch, {file:NAME} any attached input file by name (e.g. neural spans staged with the engine).
 Node is downloaded from nodejs.org (enable_internet must be true).
 """
 
@@ -34,6 +35,14 @@ def find(name):
     return hits[0]
 
 
+def corpus_root(name):
+    """Directory holding manifest.csv inside the attached dataset `name`."""
+    hits = sorted(p for p in INP.rglob("manifest.csv") if name in p.parts)
+    if not hits:
+        sys.exit(f"missing dataset {name}")
+    return hits[0].parent
+
+
 def node_binary():
     dest = TMP / "node"
     exe = dest / "bin" / "node"
@@ -50,7 +59,8 @@ def node_binary():
 
 
 def main():
-    manifest = find("manifest.csv")
+    classic = sorted(p for p in INP.rglob("manifest.csv") if "cinnamon-corpus" in p.parts)
+    manifest = classic[0] if classic else find("manifest.csv")
     bundle = find("cinnamon.mjs")
     split = find("split.csv")
     config = json.loads(find("engine-config.json").read_text())
@@ -63,6 +73,7 @@ def main():
         args = [subs.get(a, a) for a in step["args"]]
         for k, v in subs.items():
             args = [a.replace(k, v) for a in args]
+        args = [re.sub(r"\{data:([^}]+)\}", lambda m: str(corpus_root(m.group(1))), a) for a in args]
         # {file:NAME} → path of an attached input file called NAME
         args = [re.sub(r"\{file:([^}]+)\}", lambda m: str(find(m.group(1))), a) for a in args]
         heap = str(step.get("heap_mb", 20000))

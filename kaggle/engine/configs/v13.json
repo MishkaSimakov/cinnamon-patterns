@@ -1,0 +1,12 @@
+{
+  "note": "engine 0.6 (v13): text units for short texts, rare-synonym rule by synset frequency; classic eval+reports against background-v4, mid-century eval (series Conan, Lensman, Terro-Human)+reports against background-mid-v1",
+  "steps": [
+    {"name": "eval-mid", "args": ["evaluate", "--data", "{data:cinnamon-corpus-mid}", "--split", "{file:mid_split.csv}", "--model", "{file:background-mid.bin}", "--cache", "{tmp}/tok-mid", "--out", "{out}/eval-mid", "--validate", "3000",
+      "--variants", "zeta,hybrid,cinnamon,habits,subject", "--series", "robert-e-howard:Conan,e-e-smith:Lensman,h-beam-piper:Terro-Human"]},
+    {"name": "reports-mid", "required": false, "args": ["evaluate", "--reports-only", "--data", "{data:cinnamon-corpus-mid}", "--split", "{file:mid_split.csv}", "--model", "{file:background-mid.bin}", "--cache", "{tmp}/tok-mid", "--out", "{out}/mid", "--variant", "cinnamon"]},
+    {"name": "eval-classic", "required": false, "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{file:background.bin}", "--cache", "{tmp}/tok", "--out", "{out}/eval-classic", "--validate", "3000",
+      "--variants", "zeta,hybrid,cinnamon,habits,subject"]},
+    {"name": "reports-classic", "required": false, "args": ["evaluate", "--reports-only", "--data", "{data}", "--split", "{split}", "--model", "{file:background.bin}", "--cache", "{tmp}/tok", "--out", "{out}/classic", "--variant", "cinnamon",
+      "--spans", "{file:spans.jsonl}", "--chunk-index", "{file:chunks-index.json}"]}
+  ]
+}

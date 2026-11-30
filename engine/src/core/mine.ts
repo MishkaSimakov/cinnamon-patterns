@@ -16,7 +16,7 @@ import { type GreedyItem, type GroupKind, groupGreedy, isFamilyKind, nearOverlap
 import { spellingAlternates } from "./spelling.js";
 import { FUNCTION_WORDS } from "./lexicon.js";
 import { lexClass } from "./lexclass.js";
-import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, DEFAULT_CINNAMON, topicPenalty, typicalLift } from "./cinnamon.js";
+import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, DEFAULT_CINNAMON, textUnits, topicPenalty, typicalLift } from "./cinnamon.js";
 import {
   type ExtendContext, extendTemplate, occStats, type Slot, slotPosition, type Template, type TemplateStats, templateKey, templateOf, templateOverlap,
   type TOcc, toTOcc,
@@ -60,6 +60,7 @@ export interface AnalyzeOptions {
   dialectBgRate: number; // a word rarer than this in the background (per token) is non-standard
   orthographyAfter: number; // spelling-preference entries rank below this many other entries…
   orthographyExtreme: number; // …unless their typical-book lift reaches this
+  unitTokens: number; // short texts are binned into units of this many tokens for book-level statistics (0 = off)
   subjectSplit: boolean; // 0.5: split recurring subject matter (topical words) from the habits
   subjectMinWordLift: number; // …when the topical word alone is this much over-used (pooled lift)
   subjectK: number; // subject-matter entries in a report (0 = none)
@@ -99,6 +100,7 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   dialectBgRate: 5e-6,
   orthographyAfter: 10,
   orthographyExtreme: 50,
+  unitTokens: 20000,
   subjectSplit: true,
   subjectMinWordLift: 3,
   subjectK: 20,
@@ -188,6 +190,8 @@ export class Session {
   lastCinnamon: CinnamonCluster[] | null = null;
   /** clusters of the last subject-matter list */
   lastSubject: CinnamonCluster[] | null = null;
+  /** text unit of each document (textUnits) */
+  unitOf: ArrayLike<number> = new Int32Array(0);
   /** 1 when a pool slot is recurring subject matter (topical word carrying its own lift) */
   isSubject = new Uint8Array(0);
   private wordLiftCache = new Map<string, boolean>();
@@ -202,6 +206,7 @@ export class Session {
     };
     this.n = docs.length;
     this.E = Float64Array.from(docs.map((d) => d.exposure));
+    this.unitOf = textUnits(this.E, this.opts.unitTokens);
     this.L = bg.header.chunkLen;
   }
 
@@ -310,7 +315,7 @@ export class Session {
       nameFlag.push(isName);
       const rateA = tot / totalE;
       const zproxy = 1 - Math.exp(-rateA * this.L) - bg.Dc[i] / Math.max(1, bg.header.nChunks);
-      const cb = cinnamonBook(x, this.E, bg.C[i], N, opts.cinnamon);
+      const cb = cinnamonBook(x, this.E, bg.C[i], N, opts.cinnamon, this.unitOf);
       // punctuation-only patterns rare in the background are transcription artefacts (nested
       // quotes, bracket styles), not habits; common marks (";", "—", ", —") stay eligible
       if (cb.ok && isPunctOnly(key) && mu < opts.punctMinBgRate) cb.ok = false;
@@ -804,7 +809,7 @@ export class Session {
   /** Extension context for maximal templates. */
   extendContext(): ExtendContext {
     return {
-      docs: this.docs, bg: this.bg, E: this.E, L: this.L, cp: this.opts.cinnamon,
+      docs: this.docs, bg: this.bg, E: this.E, L: this.L, cp: this.opts.cinnamon, unitOf: this.unitOf,
       minShare: this.opts.extendMinShare, maxLen: this.opts.extendMaxLen, maxSteps: 6,
       punctMinBgRate: this.opts.punctMinBgRate,
     };
@@ -925,7 +930,7 @@ export class Session {
       if (!Number.isFinite(c.score)) return false;
       const robust = c.stats ? c.stats.robust : this.cinRobust[c.cluster.head];
       const i = this.pool[c.cluster.head];
-      const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N) : typicalLift(this.bookCounts(c.cluster.head), this.E, this.bg.C[i], N);
+      const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N, this.unitOf) : typicalLift(this.bookCounts(c.cluster.head), this.E, this.bg.C[i], N, this.unitOf);
       return robust >= floor && typ >= this.opts.displayMinTypical;
     });
     // spelling preferences are usually the publisher's: below the first `orthographyAfter` other
@@ -934,7 +939,7 @@ export class Session {
     const cap = others.length ? others[Math.min(others.length, this.opts.orthographyAfter) - 1].score - 1e-6 : Infinity;
     for (const c of kept) {
       if (c.kind !== "orthography") continue;
-      const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N) : 0;
+      const typ = c.stats ? typicalLift(c.stats.counts, this.E, c.stats.bgCount, N, this.unitOf) : 0;
       if (typ < this.opts.orthographyExtreme) c.score = Math.min(c.score, cap);
     }
     kept.sort((a, b) => b.score - a.score);

@@ -38,7 +38,48 @@ export interface CinnamonBook {
  * q-quantile over the author's books (linear interpolation): a lift that holds in ~80 % of
  * books. Floors: present in ≥ coverage of the books, median per-book rate ≥ minRate.
  */
-export function cinnamonBook(x: ArrayLike<number>, E: ArrayLike<number>, bgCount: number, N: number, cp: CinnamonParams): CinnamonBook {
+/**
+ * Text units for the book-level statistics. Short texts (magazine stories of 3–15k words) are
+ * binned, in input order, into units of at least `target` tokens (at most a sixth of the author's
+ * tokens, so ≥ ~6 units); texts at least that long are units of their own. A 3k-word story cannot
+ * show a habit used once per 20k words: per-story coverage and lifts would only measure length.
+ * target ≤ 0: every text is a unit.
+ */
+export function textUnits(E: ArrayLike<number>, target: number): Int32Array {
+  const n = E.length;
+  const unitOf = new Int32Array(n);
+  if (target <= 0) { for (let d = 0; d < n; d++) unitOf[d] = d; return unitOf; }
+  let total = 0;
+  for (let d = 0; d < n; d++) total += E[d];
+  const U = Math.min(target, total / 6);
+  let next = 0, open = -1, openSize = 0, lastBin = -1;
+  for (let d = 0; d < n; d++) {
+    if (E[d] >= U) { unitOf[d] = next++; continue; }
+    if (open < 0) { open = next++; openSize = 0; }
+    unitOf[d] = open;
+    openSize += E[d];
+    if (openSize >= U) { lastBin = open; open = -1; }
+  }
+  // a last, under-filled bin joins the previous bin of short texts (when there is one)
+  if (open >= 0 && lastBin >= 0) {
+    for (let d = 0; d < n; d++) if (unitOf[d] === open) unitOf[d] = lastBin;
+    for (let d = 0; d < n; d++) if (unitOf[d] > open) unitOf[d]--;
+  }
+  return unitOf;
+}
+
+/** Sum per-text values into units. */
+export function toUnits(x: ArrayLike<number>, unitOf: ArrayLike<number> | undefined): ArrayLike<number> {
+  if (!unitOf) return x;
+  let m = 0;
+  for (let d = 0; d < unitOf.length; d++) m = Math.max(m, unitOf[d] + 1);
+  const out = new Float64Array(m);
+  for (let d = 0; d < x.length; d++) out[unitOf[d]] += x[d];
+  return out;
+}
+
+export function cinnamonBook(x0: ArrayLike<number>, E0: ArrayLike<number>, bgCount: number, N: number, cp: CinnamonParams, unitOf?: ArrayLike<number>): CinnamonBook {
+  const x = toUnits(x0, unitOf), E = toUnits(E0, unitOf);
   const n = x.length;
   const mu = bgUpperRate(bgCount, N);
   const l: number[] = [], r: number[] = [];
@@ -97,7 +138,8 @@ export function chunkPresence(y: ArrayLike<number>, chunkDoc: ArrayLike<number>,
 }
 
 /** Median over books of the per-book rate / central background rate (the display "×N"). */
-export function typicalLift(counts: ArrayLike<number>, E: ArrayLike<number>, bgCount: number, N: number): number {
+export function typicalLift(counts0: ArrayLike<number>, E0: ArrayLike<number>, bgCount: number, N: number, unitOf?: ArrayLike<number>): number {
+  const counts = toUnits(counts0, unitOf), E = toUnits(E0, unitOf);
   const mu = (bgCount + 0.5) / N;
   const r: number[] = [];
   for (let b = 0; b < counts.length; b++) r.push(counts[b] / E[b] / mu);

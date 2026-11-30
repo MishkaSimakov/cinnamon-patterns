@@ -93,7 +93,7 @@ export interface Report {
   subject?: PatternReport[];
 }
 
-const ENGINE = "cinnamon-engine 0.5";
+const ENGINE = "cinnamon-engine 0.6";
 
 /** Below this many background hits a lift is not quoted as a number. */
 export const BG_RARE = 10;
@@ -237,11 +237,11 @@ export function cinnamonPatterns(session: Session, k: number, list?: "habits" | 
         topicPenalty: round(st.topic, 3),
         scenePresence: round(st.presenceRatio, 3),
       },
-      typicalLift: round(typicalLift(st.counts, session.E, st.bgCount, N), 2),
+      typicalLift: round(typicalLift(st.counts, session.E, st.bgCount, N, session.unitOf), 2),
       speechShare: round(cc.speechShare, 3),
       kind: cc.kind ?? "habit",
       bgHits: Math.round(st.bgCount),
-      bgRare: bgIsRare(st.bgCount, typicalLift(st.counts, session.E, st.bgCount, N)),
+      bgRare: bgIsRare(st.bgCount, typicalLift(st.counts, session.E, st.bgCount, N, session.unitOf)),
       baseKey: session.keys[h],
       extendedBy: cc.steps,
       ratioIsLowerBound: !st.bgExact,
@@ -322,10 +322,10 @@ function latticeEntry(session: Session, s: number, members: number[], variant: V
       minBookAuc: round(session.diag!.minBookAuc[s], 4),
       members: members.filter((m) => m !== s).map((m) => renderKey(session.keys[m])),
       examples: examples(session, s, session.opts.examples),
-      typicalLift: round(typicalLift(counts, session.E, bg.C[i], N), 2),
+      typicalLift: round(typicalLift(counts, session.E, bg.C[i], N, session.unitOf), 2),
       speechShare: round(occSpeech(session, s), 3),
       bgHits: bg.C[i],
-      bgRare: bgIsRare(bg.C[i], typicalLift(counts, session.E, bg.C[i], N)),
+      bgRare: bgIsRare(bg.C[i], typicalLift(counts, session.E, bg.C[i], N, session.unitOf)),
     };
   }
 }
