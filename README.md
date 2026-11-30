@@ -21,7 +21,11 @@ node dist/cinnamon.mjs eval --data ../data --split ../corpus/split.csv --model b
 Library API: `analyze(texts: {name, text}[], background, options) → Report`, with
 `decodeModel(bytes)` for the (gunzipped) background file and `analyzeSession(...)` when the caller
 also needs `session.patternsInRange(doc, charStart, charEnd)` to map a text span to the lattice
-patterns matching inside it. Full-size runs go through the Kaggle kernel `kaggle/engine`
+patterns matching inside it. The default Report ranks *cinnamon* expressions (robust lift held by
+most books, grown to their most specific template, with slot fillers) and carries the
+*fingerprint* ranking (attribution) in `report.fingerprint`; `options.onProgress(stage, fraction)`
+reports progress. `cinnamon evaluate --reports-only` also writes a per-author gallery export.
+Full-size runs go through the Kaggle kernel `kaggle/engine`
 (`scripts/kaggle_engine_dataset.sh <config>` then `scripts/kaggle_run.sh kaggle/engine <out>`).
 
 ## Site (`site/`)

@@ -1,0 +1,10 @@
+{
+  "note": "engine v2 (v6): tokenizer v3 (nested quotes), punctuation guard, tokenizer v2 (transcription normalisation), cinnamon ranking with maximal templates, fingerprint, gallery, neural-span integration",
+  "steps": [
+    {"name": "build", "args": ["build-background", "--data", "{data}", "--split", "{split}", "--out", "{out}/background.bin.gz", "--cache", "{tmp}/tok"]},
+    {"name": "eval-main", "args": ["evaluate", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/eval-main", "--validate", "3000",
+      "--variants", "ratio,blatt,blattW,zeta,margin,bookauc,chunkauc,mia,miab,hybrid,cinnamon"]},
+    {"name": "reports", "required": false, "args": ["evaluate", "--reports-only", "--data", "{data}", "--split", "{split}", "--model", "{out}/background.bin.gz", "--cache", "{tmp}/tok", "--out", "{out}/reports-v2", "--variant", "cinnamon",
+      "--spans", "{file:spans.jsonl}", "--chunk-index", "{file:chunks-index.json}"]}
+  ]
+}
