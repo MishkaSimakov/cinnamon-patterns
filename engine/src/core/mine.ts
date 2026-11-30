@@ -506,9 +506,15 @@ export class Session {
       }
       return best;
     };
+    let fetched = 0;
     for (let qi0 = 0; qi0 < ranking.length && qi0 < maxScan; qi0++) {
       if (qi0 >= minScan && clusters.length >= k) break;
-      if (qi0 % 200 === 0) this.collectOccurrences(ranking.slice(qi0, qi0 + 200));
+      if (qi0 >= fetched) {
+        // one pass over the texts per batch; batches grow geometrically
+        const next = Math.min(maxScan, Math.max(minScan, fetched * 2));
+        this.collectOccurrences(ranking.slice(fetched, next));
+        fetched = next;
+      }
       const q = ranking[qi0];
       inScan.add(q);
       const oq = this.occ.get(q)!;
