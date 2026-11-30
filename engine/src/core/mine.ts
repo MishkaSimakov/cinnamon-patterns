@@ -705,7 +705,10 @@ export class Session {
     // display grouping: variants, overlapping families, dialect
     for (const r of ext) {
       r.speechShare = speechShare(this.docs, r.occ);
-      r.dialect = r.template !== null && r.speechShare >= this.opts.dialectSpeech && this.nonStandard(r.template);
+      // eye-dialect: elided spellings ('im, ridin') wherever they occur (a dialect narrator is
+      // still dialect), or rare spellings (thet, mebbe) used almost only in characters' speech
+      const ns = r.template ? this.nonStandard(r.template) : "";
+      r.dialect = ns === "elided" || (ns === "rare" && r.speechShare >= this.opts.dialectSpeech);
     }
     const items: GroupItem[] = ext.map((r) => ({
       slots: r.template?.slots ?? null, occ: r.occ, score: r.score, topic: r.stats?.topic ?? this.topic[r.cluster.head], dialect: r.dialect,
@@ -749,10 +752,11 @@ export class Session {
     return this.lastCinnamon;
   }
 
-  /** A template with an elided form ('tis, ridin') or a word rare in the background (thet, mebbe). */
-  nonStandard(t: Template): boolean {
+  /** "elided" for a form like 'tis / ridin', "rare" for a word rare in the background (thet, mebbe), else "". */
+  nonStandard(t: Template): "" | "elided" | "rare" {
     const o = t.occ[0];
-    if (!o) return false;
+    if (!o) return "";
+    let rare = false;
     const d = this.docs[o.doc];
     for (let i = 0; i < t.slots.length; i++) {
       const s = t.slots[i];
@@ -760,16 +764,16 @@ export class Session {
       const w = symbols.str[s.sym];
       if (!/\p{L}/u.test(w)) continue;
       // elided forms are dialect; standard clitics ('s, 've, n't …) are not
-      if (w.includes("'") && !/^[a-z]*'(s|t|ll|re|ve|d|m)$/.test(w) && w !== "n't") return true;
+      if (w.includes("'") && !/^[a-z]*'(s|t|ll|re|ve|d|m)$/.test(w) && w !== "n't") return "elided";
       const p = slotPosition(t.slots, o, i);
       if (p < 0) continue;
       let c = -1;
       enumerate(d, this.bg.header.lattice, (h1, h2, spec, a, b) => {
         if (a === p && b === p + 1 && (spec & 15) === FAM_W) { const k2 = this.bg.lookup(h1, h2); c = k2 >= 0 ? this.bg.C[k2] : 0; }
       }, p, p + 1);
-      if (c >= 0 && c / this.bg.header.nTokens < this.opts.dialectBgRate) return true;
+      if (c >= 0 && c / this.bg.header.nTokens < this.opts.dialectBgRate) rare = true;
     }
-    return false;
+    return rare ? "rare" : "";
   }
 
   /**
