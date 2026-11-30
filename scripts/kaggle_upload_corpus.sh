@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Upload data/raw + data/manifest.csv as the private Kaggle dataset <user>/cinnamon-corpus.
+# Upload <data>/raw + <data>/manifest.csv as the private Kaggle dataset <user>/<slug>.
 #
 # Usage:
 #   scripts/kaggle_upload_corpus.sh [--user mishasimakov] [--slug cinnamon-corpus]
-#                                   [--message "new version note"]
+#       [--data data] [--books corpus/books.csv] [--subtitle "..."] [--message "version note"]
+# The mid-century corpus is its own dataset:
+#   scripts/kaggle_upload_corpus.sh --slug cinnamon-corpus-mid --data data/mid \
+#       --books corpus/mid_books.csv --subtitle "Cleaned Project Gutenberg mid-century fiction"
 #
 # Creates the dataset on first run, adds a new version afterwards. Stages corpus.zip (raw/),
-# manifest.csv and books.csv in data/kaggle_dataset/ (git-ignored). Kaggle unpacks the zip into
+# manifest.csv and books.csv in <data>/kaggle_dataset/ (git-ignored). Kaggle unpacks the zip into
 # a folder named after it. Kernels that attach the dataset see (checked 2026-11-29)
 #   /kaggle/input/datasets/<user>/<slug>/manifest.csv and books.csv
 #   /kaggle/input/datasets/<user>/<slug>/corpus/raw/<author_slug>/<book_slug>.txt
@@ -16,20 +19,25 @@
 # Uploads go direct, without the corporate proxy (large uploads through it break).
 set -euo pipefail
 
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
 USER_=mishasimakov; SLUG=cinnamon-corpus; MSG="corpus update"
+DATA=$ROOT/data; BOOKS=$ROOT/corpus/books.csv
+SUBTITLE="Cleaned Project Gutenberg novels: target authors and general-English background"
 while [[ $# -gt 0 ]]; do
   case $1 in
     --user) USER_=$2; shift 2 ;;
     --slug) SLUG=$2; shift 2 ;;
+    --data) DATA=$(cd "$2" && pwd); shift 2 ;;
+    --books) BOOKS=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); shift 2 ;;
+    --subtitle) SUBTITLE=$2; shift 2 ;;
     --message) MSG=$2; shift 2 ;;
-    *) sed -n '2,16p' "$0"; exit 2 ;;
+    *) sed -n '2,20p' "$0"; exit 2 ;;
   esac
 done
 
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-STAGE=$ROOT/data/kaggle_dataset
+STAGE=$DATA/kaggle_dataset
 rm -rf "$STAGE"; mkdir -p "$STAGE"
-python3 - "$ROOT/data" "$STAGE/corpus.zip" <<'PY'
+python3 - "$DATA" "$STAGE/corpus.zip" <<'PY'
 import sys, zipfile
 from pathlib import Path
 data, out = Path(sys.argv[1]), sys.argv[2]
@@ -37,14 +45,14 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for p in sorted((data / "raw").rglob("*.txt")):
         z.write(p, p.relative_to(data).as_posix())
 PY
-cp "$ROOT/data/manifest.csv" "$STAGE/manifest.csv"
-cp "$ROOT/corpus/books.csv" "$STAGE/books.csv"
+cp "$DATA/manifest.csv" "$STAGE/manifest.csv"
+cp "$BOOKS" "$STAGE/books.csv"
 cat > "$STAGE/dataset-metadata.json" <<EOF
 {
-  "title": "cinnamon-corpus",
+  "title": "$SLUG",
   "id": "$USER_/$SLUG",
   "licenses": [{"name": "other"}],
-  "subtitle": "Cleaned Project Gutenberg novels: target authors and general-English background",
+  "subtitle": "$SUBTITLE",
   "description": "Project Gutenberg texts (public domain in the US) with licence headers, front matter and tables of contents removed. corpus.zip holds raw/<author_slug>/<book_slug>.txt and manifest.csv. Built by scripts/fetch_corpus.py in https://github.com/MishkaSimakov/cinnamon-patterns."
 }
 EOF

@@ -5,6 +5,8 @@ series and non-series books are spread over both sides. Background: 30% of backg
 *authors* go to test, so test background authors are unseen during mining.
 
 Usage: python scripts/make_split.py [data/manifest.csv] [corpus/split.csv]
+The mid-century corpus uses the same rules:
+       python scripts/make_split.py data/mid/manifest.csv corpus/mid_split.csv
 """
 
 import csv

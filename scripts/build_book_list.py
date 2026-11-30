@@ -123,9 +123,10 @@ def is_essays(r: dict) -> bool:
     return "essays" in (r.get("Subjects", "") + r.get("Bookshelves", "")).lower()
 
 
-def resolve_targets(catalog: list[dict]) -> tuple[list[dict], list[str]]:
+def resolve_targets(catalog: list[dict], spec_path: Path = CORPUS / "targets.csv"
+                    ) -> tuple[list[dict], list[str]]:
     rows, missing = [], []
-    with (CORPUS / "targets.csv").open(newline="") as f:
+    with spec_path.open(newline="") as f:
         spec = list(csv.DictReader(f))
     for s in spec:
         want = norm_title(s["title"])
