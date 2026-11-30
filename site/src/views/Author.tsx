@@ -1,11 +1,16 @@
 import { useEffect, useState } from "preact/hooks";
 import { ResultView } from "../components/ResultView.tsx";
-import { loadAuthor } from "../lib/gallery.ts";
+import { type GalleryCard, loadAuthor, loadIndex } from "../lib/gallery.ts";
 import type { AuthorResult } from "../lib/model.ts";
 
 export function Author({ slug }: { slug: string }) {
   const [r, setR] = useState<AuthorResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [card, setCard] = useState<GalleryCard | null>(null);
+  useEffect(() => {
+    setCard(null);
+    loadIndex().then((ix) => setCard(ix.authors.find((a) => a.slug === slug) ?? null), () => {});
+  }, [slug]);
   useEffect(() => {
     setR(null);
     setErr(null);
@@ -21,6 +26,8 @@ export function Author({ slug }: { slug: string }) {
     <article class="author">
       <p class="crumb"><a href="#/">← All authors</a></p>
       <h1>{r.name}</h1>
+      {card?.label && <p class="clabel">{card.label}</p>}
+      {card?.note && <p class="caveat">{card.note}</p>}
       <details class="books">
         <summary>
           {r.books.length} books{tokens ? ` · ${(tokens / 1e6).toFixed(2)} million tokens` : ""}

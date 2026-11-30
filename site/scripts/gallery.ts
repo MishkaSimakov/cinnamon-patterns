@@ -1,13 +1,17 @@
 // Build the site's gallery folder (site/public/gallery) from per-author engine output.
 //
-//   node site/scripts/gallery.ts --from <dir> [--out site/public/gallery] [--books corpus/books.csv] [--top 40]
+//   node site/scripts/gallery.ts --from <dir>[,<dir>...] [--out site/public/gallery] [--books corpus/books.csv]
+//       [--extras corpus/extras.csv] [--top 40]
 //
-// <dir> holds `<author_slug>.json` files for the target authors of corpus/books.csv, either
+// Each <dir> holds `<author_slug>.json` files for the target authors of corpus/books.csv or the
+// extra gallery authors of corpus/extras.csv (role "extra": shown on the site, not part of
+// training or eval; their cards carry `extra`, `label` and `note` from the CSV's
+// `gallery_label` / `gallery_note`, first non-empty row per author). The files are either
 //  - full engine Reports (v1 `reports/`): compacted into a stand-in gallery file, or
 //  - compact gallery files (engine v2 `gallery/`): copied as they are (minified).
 // Every file is checked with the site's normaliser, then `index.json` (cards) and `books.json`
 // (book titles) are written. Files of authors not in the input are removed from <out>.
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { normalizeResult, previewPatterns, type TitleMap } from "../src/lib/model.ts";
 
@@ -16,11 +20,12 @@ for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i].replac
 const here = new URL(".", import.meta.url).pathname;
 const from = args.get("from");
 if (!from) {
-  console.error("usage: node site/scripts/gallery.ts --from <dir> [--out dir] [--books corpus/books.csv] [--top 40]");
+  console.error("usage: node site/scripts/gallery.ts --from <dir>[,<dir>...] [--out dir] [--books corpus/books.csv] [--extras corpus/extras.csv] [--top 40]");
   process.exit(2);
 }
 const out = resolve(args.get("out") ?? join(here, "../public/gallery"));
 const booksCsv = resolve(args.get("books") ?? join(here, "../../corpus/books.csv"));
+const extrasCsv = resolve(args.get("extras") ?? join(here, "../../corpus/extras.csv"));
 const TOP = +(args.get("top") ?? 40);
 
 // ---- corpus metadata --------------------------------------------------------------------------
@@ -45,8 +50,16 @@ function parseCsv(text: string): Record<string, string>[] {
   return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
 }
 
-const books = parseCsv(readFileSync(booksCsv, "utf8")).filter((r) => r.role === "target");
+const extras = existsSync(extrasCsv) ? parseCsv(readFileSync(extrasCsv, "utf8")).filter((r) => r.role === "extra") : [];
+const books = [...parseCsv(readFileSync(booksCsv, "utf8")).filter((r) => r.role === "target"), ...extras];
 const authors = new Map<string, string>();
+const extraInfo = new Map<string, { label?: string; note?: string }>();
+for (const b of extras) {
+  const e = extraInfo.get(b.author_slug) ?? {};
+  e.label ||= b.gallery_label || undefined;
+  e.note ||= b.gallery_note || undefined;
+  extraInfo.set(b.author_slug, e);
+}
 const titles: TitleMap = {};
 for (const b of books) {
   authors.set(b.author_slug, b.author);
@@ -104,10 +117,12 @@ const index: Obj[] = [];
 let total = 0;
 let source = "gallery";
 const seen = new Set<string>();
-for (const file of readdirSync(from).filter((f) => f.endsWith(".json")).sort()) {
+const inputs = from.split(",").flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith(".json")).sort().map((file) => ({ dir, file })));
+for (const { dir, file } of inputs) {
   const slug = file.slice(0, -5);
   if (!authors.has(slug)) continue;
-  const raw = JSON.parse(readFileSync(join(from, file), "utf8"));
+  if (seen.has(slug)) throw new Error(`${file}: given in more than one --from dir`);
+  const raw = JSON.parse(readFileSync(join(dir, file), "utf8"));
   const isFullReport = Array.isArray(raw.patterns) && raw.timingsMs && raw.patterns[0]?.perBook;
   const data = isFullReport ? compactReport(raw, slug) : raw;
   if (isFullReport) source = `compacted ${raw.engine}`;
@@ -124,8 +139,9 @@ for (const file of readdirSync(from).filter((f) => f.endsWith(".json")).sort()) 
     tokens: norm.books.reduce((a, b) => a + (b.tokens ?? 0), 0) || null,
     rankings: norm.rankings.map((r) => r.id),
     preview: previewPatterns(norm).map((p) => ({ rendering: p.rendering, family: p.family, lift: p.typicalLift ?? p.robustLift ?? p.lift, lowerBound: p.liftIsLowerBound, booksWith: p.booksWith, nBooks: p.nBooks })),
+    ...(extraInfo.has(slug) ? { extra: true, ...extraInfo.get(slug) } : {}),
   });
-  console.log(`${slug}: ${norm.rankings.map((r) => `${r.id} ${r.patterns.length}`).join(", ")}, ${(json.length / 1024).toFixed(0)} KB`);
+  console.log(`${slug}${extraInfo.has(slug) ? " (extra)" : ""}: ${norm.rankings.map((r) => `${r.id} ${r.patterns.length}`).join(", ")}, ${(json.length / 1024).toFixed(0)} KB`);
 }
 for (const f of readdirSync(out)) {
   const slug = f.replace(/\.json$/, "");

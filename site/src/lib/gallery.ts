@@ -10,6 +10,12 @@ export interface GalleryCard {
   tokens: number | null;
   rankings: string[];
   preview: { rendering: string; family?: string | null; lift: number | null; lowerBound?: boolean; booksWith: number | null; nBooks: number | null }[];
+  /** An extra author (corpus/extras.csv): shown on the site, not part of training or eval. */
+  extra?: boolean;
+  /** What the texts are, e.g. "5 public-domain short stories …". */
+  label?: string;
+  /** Caveat shown with the lists (small corpus, era). */
+  note?: string;
 }
 
 export interface GalleryIndex {

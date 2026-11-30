@@ -103,6 +103,10 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1.2rem 3rem; }
 .cbooks { color: var(--ink3); font: 0.8rem var(--sans); margin-bottom: 0.5rem; }
 .cprev { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.25rem; }
 .cprev li { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; font-size: 0.98rem; }
+.card.extra { border-style: dashed; }
+.cnote { color: var(--warn); font: 0.78rem var(--sans); margin-top: auto; padding-top: 0.6rem; }
+.clabel { color: var(--ink2); font: 0.95rem/1.5 var(--sans); margin: -0.3em 0 0.6em; }
+.caveat { color: var(--warn); font: 0.88rem/1.5 var(--sans); max-width: 760px; padding: 0.6rem 0.9rem; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 6px; background: var(--card); }
 
 /* badges */
 .badge {

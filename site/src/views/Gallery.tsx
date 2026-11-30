@@ -1,7 +1,31 @@
 import { useEffect, useState } from "preact/hooks";
 import { PatternHead } from "../components/PatternCard.tsx";
-import { type GalleryIndex, loadIndex } from "../lib/gallery.ts";
+import { type GalleryCard, type GalleryIndex, loadIndex } from "../lib/gallery.ts";
 import { formatLift } from "../lib/model.ts";
+
+function Cards({ authors }: { authors: GalleryCard[] }) {
+  return (
+    <ul class="cards">
+      {authors.map((a) => (
+        <li>
+          <a class={a.extra ? "card extra" : "card"} href={`#/author/${a.slug}`}>
+            <span class="cname">{a.name}</span>
+            <span class="cbooks">{a.label ?? `${a.nBooks} books`}</span>
+            <ul class="cprev">
+              {a.preview.map((p) => (
+                <li>
+                  <PatternHead rendering={p.rendering} family={p.family} maxForms={1} />
+                  {p.lift !== null && <span class="badge lift">{p.lowerBound ? "≥" : ""}{formatLift(p.lift)}</span>}
+                </li>
+              ))}
+            </ul>
+            {a.note && <span class="cnote">Small corpus: less reliable.</span>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Gallery() {
   const [index, setIndex] = useState<GalleryIndex | null>(null);
@@ -9,6 +33,8 @@ export function Gallery() {
   useEffect(() => {
     loadIndex().then(setIndex, (e) => setErr(String(e)));
   }, []);
+  const classic = index?.authors.filter((a) => !a.extra) ?? [];
+  const extra = index?.authors.filter((a) => a.extra) ?? [];
   return (
     <>
       <section class="hero">
@@ -25,33 +51,24 @@ export function Gallery() {
         </p>
       </section>
       <section class="gallery">
-        <h2>{index ? index.authors.length : 22} classic authors</h2>
+        <h2>{index ? classic.length : 22} classic authors</h2>
         <p class="note">
           Each list compares all of the author's books in the corpus with 162 Project Gutenberg books by other authors. <span class="key"><span class="badge lift">×12</span> = in a typical book of the author, 12 times as often as in general English</span>, <span class="key"><span class="badge cov full">in 7/7 books</span> = found in every book</span>.
         </p>
         {err && <p class="error">Could not load the gallery: {err}</p>}
         {!index && !err && <p class="note">Loading…</p>}
-        {index && (
-          <ul class="cards">
-            {index.authors.map((a) => (
-              <li>
-                <a class="card" href={`#/author/${a.slug}`}>
-                  <span class="cname">{a.name}</span>
-                  <span class="cbooks">{a.nBooks} books</span>
-                  <ul class="cprev">
-                    {a.preview.map((p) => (
-                      <li>
-                        <PatternHead rendering={p.rendering} family={p.family} maxForms={1} />
-                        {p.lift !== null && <span class="badge lift">{p.lowerBound ? "≥" : ""}{formatLift(p.lift)}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
+        {index && <Cards authors={classic} />}
       </section>
+      {extra.length > 0 && (
+        <section class="gallery">
+          <h2>Also in the gallery</h2>
+          <p class="note">
+            Authors outside the corpus, mined the same way against the same background, with whatever of theirs is in the public domain.
+            They took no part in building or testing the method.
+          </p>
+          <Cards authors={extra} />
+        </section>
+      )}
     </>
   );
 }
