@@ -110,13 +110,13 @@ export function titleFromSlug(slug: string): string {
     .join(" ");
 }
 
-function normBooks(raw: unknown, titles: TitleMap): BookInfo[] {
+function normBooks(raw: unknown, titles: TitleMap, slug: string): BookInfo[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((b): BookInfo => {
-    if (typeof b === "string") return bookInfo(b, null, titles);
-    if (!isObj(b)) return bookInfo(String(b), null, titles);
+    if (typeof b === "string") return bookInfo(b, null, titles, slug);
+    if (!isObj(b)) return bookInfo(String(b), null, titles, slug);
     const id = str(first(b, "id", "name", "slug", "book")) ?? "?";
-    const info = bookInfo(id, num(first(b, "tokens", "words", "exposure")), titles);
+    const info = bookInfo(id, num(first(b, "tokens", "words", "exposure")), titles, slug);
     const t = str(b.title);
     if (t) info.title = t;
     info.year = str(b.year) ?? info.year;
@@ -125,8 +125,9 @@ function normBooks(raw: unknown, titles: TitleMap): BookInfo[] {
   });
 }
 
-function bookInfo(id: string, tokens: number | null, titles: TitleMap): BookInfo {
-  const t = titles[id];
+function bookInfo(id: string, tokens: number | null, titles: TitleMap, slug: string): BookInfo {
+  // gallery v1 export drops the "<author>/" prefix of book ids
+  const t = titles[id] ?? (slug && !id.includes("/") ? titles[`${slug}/${id}`] : undefined);
   return { id, title: t?.title ?? titleFromSlug(id), year: t?.year || null, series: t?.series || null, tokens };
 }
 
@@ -246,6 +247,11 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
       // engine Report: [{book, count, perMillion, ratio}] in book order
       const byId = new Map(pb.map((o) => [str((o as Obj).book), num((o as Obj).ratio)]));
       perBook = books.length ? books.map((b) => byId.get(b.id) ?? null) : pb.map((o) => num((o as Obj).ratio));
+    } else if (pb.every((t) => Array.isArray(t) && t.length >= 3)) {
+      // gallery export: [book, count, perMillion]; ratio = perMillion / background per million
+      const bg = num(first(p, "backgroundPerMillion", "bgPerMillion"));
+      const byId = new Map((pb as unknown[][]).map((t) => [String(t[0]), bg ? (num(t[2]) ?? 0) / bg : null]));
+      perBook = books.length ? books.map((b) => byId.get(b.id) ?? null) : [...byId.values()];
     }
   }
   const cin: Obj = isObj(p.cinnamon) ? p.cinnamon : {};
@@ -316,7 +322,9 @@ function findBooks(o: Obj): unknown {
 export function normalizeResult(raw: unknown, opts: { slug?: string; name?: string; titles?: TitleMap } = {}): AuthorResult {
   if (!isObj(raw)) throw new Error("not a report object");
   const titles = opts.titles ?? {};
-  const books = normBooks(findBooks(raw), titles);
+  const rawSlug = str(first(raw, "slug", "author_slug", "authorSlug")) ?? (typeof raw.author === "string" && /^[a-z0-9-]+$/.test(raw.author) ? raw.author : null);
+  const slug = opts.slug ?? rawSlug ?? "";
+  const books = normBooks(findBooks(raw), titles, slug);
   const nBooksDefault = num(first(raw, "nBooks", "n_books")) ?? (books.length || null);
   const rankings: Ranking[] = collectRankings(raw).map(({ id, list }) => ({
     id,
@@ -335,10 +343,9 @@ export function normalizeResult(raw: unknown, opts: { slug?: string; name?: stri
         return w ? { word: w, count: num(first(a, "count", "n")) ?? 0, booksWith: num(first(a, "booksWith", "books")) } : null;
       }).filter((a): a is AbsentWord => a !== null)
     : [];
-  const slug = opts.slug ?? str(first(raw, "slug", "author_slug", "authorSlug")) ?? "";
   return {
     slug,
-    name: opts.name ?? str(first(raw, "name", "author", "authorName")) ?? (slug ? titleFromSlug(slug) : "Your texts"),
+    name: opts.name ?? str(first(raw, "name", "authorName")) ?? (typeof raw.author === "string" && raw.author !== rawSlug ? raw.author : null) ?? (slug ? titleFromSlug(slug) : "Your texts"),
     books,
     rankings,
     absent,
