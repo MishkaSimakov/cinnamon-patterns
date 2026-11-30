@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // cinnamon CLI: build-background | analyze | eval | reports
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { isMainThread, workerData } from "node:worker_threads";
 import { gunzipSync, gzipSync } from "node:zlib";
 import {
@@ -86,6 +86,14 @@ async function analyzeCmd(args: ReturnType<typeof parseArgs>) {
   writeFileSync(out, JSON.stringify(report, null, 1));
   writeFileSync(out.replace(/\.json$/, "") + ".md", reportMarkdown(report, String(args.title ?? "Cinnamon expressions")));
   log(`→ ${out}`);
+  if (args.gallery) {
+    // the site's gallery export (gallery/README.md); file name = author slug
+    const { galleryOf } = await import("./reports.js");
+    const g = String(args.gallery);
+    mkdirSync(dirname(g), { recursive: true });
+    writeFileSync(g, JSON.stringify(galleryOf(String(args.author ?? basename(g, ".json")), report)));
+    log(`→ ${g}`);
+  }
 }
 
 async function main() {
@@ -100,6 +108,7 @@ async function main() {
   console.log(`usage:
   cinnamon build-background --data <dir> --split <split.csv> --out model.bin.gz [--cache dir] [--limit n]
   cinnamon analyze <dir-or-files...> --model model.bin.gz --out report.json [--variant cinnamon] [--topk 50]
+      [--gallery <author_slug>.json] [--author slug]   (also writes the site's gallery export)
   cinnamon eval --data <dir> --split <split.csv> --model model.bin.gz --out <dir> [--authors a,b] [--reports]`);
 }
 
