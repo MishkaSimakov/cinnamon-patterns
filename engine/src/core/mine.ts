@@ -733,7 +733,9 @@ export class Session {
       const best = members[0];
       // representative: a member covering ≥ 60 % of the group's matches (the general form), else the best
       let rep = best;
-      if (members.length > 1) {
+      const allTags = members.every((m) => m.template && this.isDialogueTag(m.template));
+      // a tag family is shown by its most distinctive tag (said the other, declared the)
+      if (members.length > 1 && !allTags) {
         const all = members.flatMap((m) => m.occ);
         const general = members.filter((m) => m !== best && !m.dialect && nearOverlap(all, m.occ, 0) >= 0.6 && m.score >= best.score - 3);
         if (general.length) rep = general.sort((x, y) => y.occ.length - x.occ.length)[0];

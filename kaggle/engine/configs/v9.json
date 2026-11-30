@@ -1,0 +1,7 @@
+{
+  "note": "engine v3 reports (v9): same background and ranking as v8, dialogue-tag families in the display",
+  "steps": [
+    {"name": "reports", "args": ["evaluate", "--reports-only", "--data", "{data}", "--split", "{split}", "--model", "{file:background.bin}", "--cache", "{tmp}/tok", "--out", "{out}/r", "--variant", "cinnamon",
+      "--spans", "{file:spans.jsonl}", "--chunk-index", "{file:chunks-index.json}"]}
+  ]
+}
