@@ -8,26 +8,21 @@ import type { Progress, ResultBundle } from "../worker/protocol.ts";
 const MIN_TEXTS = 3;
 const SHORT = 10_000;
 
-const STAGE_SPAN: Record<string, [number, number]> = {
-  download: [0, 0.2], decode: [0.2, 0.25], tokenize: [0.25, 0.45], mine: [0.45, 0.85], report: [0.85, 1], done: [1, 1],
-};
+// Share of the bar per stage, from a 1.4M-token run in Chromium (download/decode first time only).
+const STAGE_WEIGHT: [string, number][] = [
+  ["download", 1.6], ["decode", 0.4], ["tokenize", 2.7], ["count", 4.0], ["prefilter", 4.8], ["chunks", 3.1], ["score", 1.7], ["report", 9.1],
+];
+const TOTAL_WEIGHT = STAGE_WEIGHT.reduce((a, [, w]) => a + w, 0);
 
-function useProgressBar(p: Progress | null): number {
-  // blocking stages report an estimate; animate towards the end of the stage meanwhile
-  const [t, setT] = useState(0);
-  const since = useRef(0);
-  useEffect(() => {
-    since.current = performance.now();
-    setT(0);
-    if (!p?.estimateMs) return;
-    const id = setInterval(() => setT(performance.now() - since.current), 200);
-    return () => clearInterval(id);
-  }, [p?.stage, p?.detail]);
+function barFraction(p: Progress | null): number {
   if (!p) return 0;
-  const [a, b] = STAGE_SPAN[p.stage] ?? [0, 1];
-  let f = p.fraction ?? 0;
-  if (p.estimateMs) f = Math.max(f, 1 - Math.exp((-2.3 * t) / p.estimateMs)); // 90% at the estimate, never 100%
-  return a + (b - a) * Math.min(1, f);
+  if (p.stage === "done") return 1;
+  let before = 0;
+  for (const [s, w] of STAGE_WEIGHT) {
+    if (s === p.stage) return (before + w * (p.fraction ?? 0)) / TOTAL_WEIGHT;
+    before += w;
+  }
+  return 0;
 }
 
 function toResult(bundle: ResultBundle, texts: InputText[]): AuthorResult {
@@ -48,7 +43,7 @@ export function Analyze() {
   const [bundle, setBundle] = useState<ResultBundle | null>(null);
   const [result, setResult] = useState<AuthorResult | null>(null);
   const [drag, setDrag] = useState(false);
-  const bar = useProgressBar(progress);
+  const bar = barFraction(progress);
   const fileRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLElement>(null);
   useEffect(() => {

@@ -10,7 +10,8 @@ export type ToWorker =
   | { type: "run"; texts: TextItem[]; modelUrl: string }
   | { type: "preload"; modelUrl: string };
 
-export type Stage = "download" | "decode" | "tokenize" | "mine" | "report" | "done";
+/** Page-side stages plus the engine's onProgress stages (tokenize … report). */
+export type Stage = "download" | "decode" | "tokenize" | "count" | "prefilter" | "chunks" | "score" | "report" | "done";
 
 export interface Progress {
   type: "progress";
@@ -18,8 +19,6 @@ export interface Progress {
   /** fraction of this stage done, 0..1 (null = unknown) */
   fraction: number | null;
   detail: string;
-  /** expected duration of a blocking stage in ms (the page animates it) */
-  estimateMs?: number;
 }
 
 export interface ResultBundle {

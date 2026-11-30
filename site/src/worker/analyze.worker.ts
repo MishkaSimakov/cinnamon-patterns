@@ -1,23 +1,15 @@
-// Web Worker: downloads the background model once, then tokenises and mines the uploaded texts
-// with the engine's public API. Nothing leaves the browser: the only request is the model file.
+// Web Worker: downloads the background model once, then runs the engine's analyze() on the
+// uploaded texts. Nothing leaves the browser: the only request is the model file.
 import { gunzipSync } from "fflate";
-import {
-  type BackgroundModel, buildReport, DEFAULT_OPTIONS, decodeModel, type Doc, mineDocs, type Report, tokenize, VARIANTS,
-} from "@engine/index.ts";
+import { analyze, type BackgroundModel, decodeModel, TOKENIZER_VERSION } from "@engine/index.ts";
 import type { FromWorker, Stage, ToWorker } from "./protocol.ts";
-
-// Throughput measured in headless Chromium (see site-notes); used only to animate the bar while
-// a blocking engine call runs.
-const MINE_MS_PER_MTOKEN = 9300;
-// engine 0.1: one lattice report; engine 0.2: cinnamon report with template extension + fingerprint
-const REPORT_MS_PER_MTOKEN = (VARIANTS as readonly string[]).includes("cinnamon") ? 6600 : 2500;
 
 let model: BackgroundModel | null = null;
 let modelLoading: Promise<BackgroundModel> | null = null;
+let modelMs = 0;
 
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
-const progress = (stage: Stage, fraction: number | null, detail: string, estimateMs?: number) =>
-  post({ type: "progress", stage, fraction, detail, estimateMs });
+const progress = (stage: Stage, fraction: number | null, detail: string) => post({ type: "progress", stage, fraction, detail });
 
 async function fetchModel(url: string): Promise<Uint8Array> {
   const res = await fetch(url);
@@ -40,7 +32,7 @@ async function fetchModel(url: string): Promise<Uint8Array> {
 }
 
 async function gunzip(buf: Uint8Array): Promise<Uint8Array> {
-  if (buf[0] !== 0x1f || buf[1] !== 0x8b) return buf; // server already decoded it
+  if (buf[0] !== 0x1f || buf[1] !== 0x8b) return buf; // the server already decoded it
   if (typeof DecompressionStream !== "undefined") {
     const stream = new Blob([buf as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"));
     return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -54,10 +46,16 @@ function loadModel(url: string): Promise<BackgroundModel> {
     const t0 = performance.now();
     const gz = await fetchModel(url);
     progress("decode", null, "Unpacking the background model");
-    const raw = await gunzip(gz);
-    model = decodeModel(raw);
-    timings.model = performance.now() - t0;
-    return model;
+    const m = decodeModel(await gunzip(gz));
+    // decodeModel checks the binary format; the text normalisation has its own version, and a
+    // model built with another one would silently mis-count every pattern
+    const built = m.header.tokenizer ?? 0;
+    if (built !== TOKENIZER_VERSION) {
+      throw new Error(`the background model was built for tokenizer ${built || "1–2"}, but this engine tokenises with version ${TOKENIZER_VERSION}; reload the page, and if this persists the site is mid-deployment`);
+    }
+    model = m;
+    modelMs = performance.now() - t0;
+    return m;
   })().catch((e) => {
     modelLoading = null;
     throw e;
@@ -65,56 +63,35 @@ function loadModel(url: string): Promise<BackgroundModel> {
   return modelLoading;
 }
 
-let timings: Record<string, number> = {};
-
-/** Rankings to build: the engine's display ("cinnamon") and attribution ("fingerprint") lists. */
-function rankingVariants(): { id: string; variant: string }[] {
-  const have = VARIANTS as readonly string[];
-  const out: { id: string; variant: string }[] = [];
-  if (have.includes("cinnamon")) out.push({ id: "cinnamon", variant: "cinnamon" });
-  if (have.includes("fingerprint")) out.push({ id: "fingerprint", variant: "fingerprint" });
-  else if (have.includes("hybrid")) out.push({ id: "fingerprint", variant: "hybrid" });
-  if (!out.length) out.push({ id: String(DEFAULT_OPTIONS.variant), variant: String(DEFAULT_OPTIONS.variant) });
-  return out;
-}
+const STAGE_TEXT: Record<string, string> = {
+  tokenize: "Tagging the texts",
+  count: "Counting patterns in each text",
+  prefilter: "Comparing with the background",
+  chunks: "Checking consistency across the texts",
+  score: "Scoring candidates",
+  report: "Growing templates and picking examples",
+};
 
 async function run(texts: { name: string; text: string }[], modelUrl: string) {
-  timings = {};
   const t0 = performance.now();
+  modelMs = 0;
   const bg = await loadModel(modelUrl);
-  const docs: Doc[] = [];
-  let tokens = 0;
-  const tt = performance.now();
-  for (let i = 0; i < texts.length; i++) {
-    progress("tokenize", i / texts.length, `Tagging text ${i + 1} of ${texts.length}: ${texts[i].name}`);
-    const d = tokenize(texts[i].name, texts[i].text);
-    docs.push(d);
-    tokens += d.exposure;
-  }
-  timings.tokenize = performance.now() - tt;
-  const mt = tokens / 1e6;
-  progress("mine", 0, `Counting and scoring patterns in ${tokens.toLocaleString("en")} tokens`, MINE_MS_PER_MTOKEN * mt + 1500);
-  const tm = performance.now();
-  const session = mineDocs(docs, bg, {});
-  timings.mine = performance.now() - tm;
-  const variants = rankingVariants();
-  const reports: Record<string, Report> = {};
-  const tr = performance.now();
-  for (let i = 0; i < variants.length; i++) {
-    const { id, variant } = variants[i];
-    // engine 0.2 embeds a fingerprint list in the cinnamon report; don't build it twice
-    if (Object.values(reports).some((r) => Array.isArray((r as unknown as Record<string, unknown>)[id]))) continue;
-    progress("report", i / variants.length, `Clustering and picking examples (${id} ranking)`, REPORT_MS_PER_MTOKEN * mt + 500);
-    reports[id] = buildReport(session, variant as Report["variant"]);
-  }
-  timings.report = performance.now() - tr;
-  for (const [k, v] of Object.entries(session.timings)) if (k !== "candidates") timings["engine." + k] = v;
-  timings.total = performance.now() - t0;
-  const defaultRanking = variants[0].id;
+  const tRun = performance.now();
+  const report = analyze(texts, bg, {
+    onProgress: (stage, fraction) => progress(stage as Stage, fraction, STAGE_TEXT[stage] ?? stage),
+  });
+  const timingsMs: Record<string, number> = { model: modelMs, analyze: performance.now() - tRun, total: performance.now() - t0 };
+  for (const [k, v] of Object.entries(report.timingsMs)) timingsMs["engine." + k] = v;
+  const tokens = report.books.reduce((a, b) => a + b.tokens, 0);
   progress("done", 1, "Done");
   post({
     type: "result",
-    bundle: { reports, defaultRanking, tokens, timingsMs: Object.fromEntries(Object.entries(timings).map(([k, v]) => [k, Math.round(v)])) },
+    bundle: {
+      reports: { [report.variant]: report },
+      defaultRanking: report.variant === "hybrid" ? "fingerprint" : report.variant,
+      tokens,
+      timingsMs: Object.fromEntries(Object.entries(timingsMs).map(([k, v]) => [k, Math.round(v)])),
+    },
   });
 }
 
