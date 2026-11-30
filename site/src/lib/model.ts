@@ -105,9 +105,16 @@ export const RANKING_LABELS: Record<string, string> = {
 export const SUBJECT_HELP = "Things, beings and places this author keeps writing about in every book (classes from WordNet). They are consistent, so they are not series vocabulary, but they are subject matter rather than language habits, so they are kept out of the list above.";
 
 export const RANKING_HELP: Record<string, string> = {
-  cinnamon: "Habits a reader would notice, found in at least three quarters of the books. ×N: in a typical book, N times as often as in general English.",
+  cinnamon: "Habits a reader would notice, found in at least three quarters of the books. ×N: in a typical book, N times as often as in the background.",
   fingerprint: "What an attribution attack relies on: mostly frequent function words and constructions, used a little more often than usual but very reliably.",
 };
+
+/** Texts under this many tokens are pooled into units of about this size (engine `unitTokens`). */
+export const UNIT_TOKENS = 20000;
+export const POOLING_NOTE =
+  "Texts under about 20,000 tokens (~17,000 words) are first pooled into units of that size, and the three-quarters rule applies to those units, so a habit can appear in fewer than three quarters of the individual stories.";
+/** True when some of the texts were short enough for the engine to pool them. */
+export const pooled = (r: AuthorResult): boolean => r.books.some((b) => b.tokens !== null && b.tokens < UNIT_TOKENS);
 
 /** Canonical ranking id: the engine's v1 "hybrid" ranking is the v2 "fingerprint". */
 export function rankingId(name: string): string {

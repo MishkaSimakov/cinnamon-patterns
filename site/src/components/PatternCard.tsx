@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { type AuthorResult, bookTitle, formatLift, type Fragment, type Pattern } from "../lib/model.ts";
+import { type AuthorResult, POOLING_NOTE, pooled, bookTitle, formatLift, type Fragment, type Pattern } from "../lib/model.ts";
 import { Rendering } from "./Rendering.tsx";
 
 const FAMILY: Record<string, string> = {
@@ -32,18 +32,37 @@ function FragmentText({ f }: { f: Fragment }) {
   return <>{parts}</>;
 }
 
-// Racial slurs from 19th-century texts are not shown as examples on a page meant for a general
-// audience; the pattern itself and its counts are unaffected.
-const HIDDEN = /\bnigg(?:er|ers|ah|a|as)\b/i;
+// Fragments containing an ethnic slur are not shown as examples on a page meant for a general
+// audience; the pattern itself and its counts are unaffected. A small explicit list, whole words.
+const HIDDEN = [
+  /\bnigg(?:er|ers|ah|a|as|ahs)\b/i,
+  /\bjaps?\b/i,
+  /\bgreasers?\b/i,
+  /\b(?:wop|dago|kike|spic|gook|redskin)s?\b/i,
+  /\bdark(?:ie|ies|y|eys?)\b/i,
+  /\bChinks?\b/, // capitalised only: "a chink in the wall" is ordinary
+];
+const hidden = (t: string) => HIDDEN.some((re) => re.test(t));
+
+/** Notes and fragment order for single entries that need context. */
+const ENTRY_NOTES: { author: string; rendering: string; note: string; demote?: RegExp }[] = [
+  {
+    author: "robert-e-howard",
+    rendering: "the black",
+    note: "Much of this is pulp-era racial description of characters (the black man, the black people), alongside colour words; shown as found.",
+    demote: /\bthe black (?:jailers?|queen|king|chief|man|men|people|woman|women|girls?|slaves?|warriors?|villages?|savages?|giants?|ones?)\b/i,
+  },
+];
+const entryNote = (r: AuthorResult, p: Pattern) => ENTRY_NOTES.find((n) => n.author === r.slug && n.rendering === p.rendering);
 
 /** Fragments ordered so consecutive ones come from different books. */
-function spread(all: Fragment[]): Fragment[] {
-  const ex = all.filter((f) => !HIDDEN.test(f.text));
+function spread(all: Fragment[], demote?: RegExp): Fragment[] {
+  const ex = all.filter((f) => !hidden(f.text));
   const by = new Map<string, Fragment[]>();
   for (const f of ex) by.set(f.book, [...(by.get(f.book) ?? []), f]);
   const out: Fragment[] = [];
   for (let r = 0; out.length < ex.length; r++) for (const list of by.values()) if (list[r]) out.push(list[r]);
-  return out;
+  return demote ? [...out.filter((f) => !demote.test(f.text)), ...out.filter((f) => demote.test(f.text))] : out;
 }
 
 function BookStrip({ p, r }: { p: Pattern; r: AuthorResult }) {
@@ -68,7 +87,7 @@ export function shownLift(p: Pattern): number | null {
 
 function liftTitle(p: Pattern): string {
   const parts: string[] = [];
-  if (p.typicalLift !== null) parts.push(`in a typical book, ${formatLift(p.typicalLift)} as often as in general English`);
+  if (p.typicalLift !== null) parts.push(`in a typical book, ${formatLift(p.typicalLift)} as often as in the background`);
   if (p.robustLift !== null) parts.push(`robust: about 80% of the books reach ${formatLift(p.robustLift)}`);
   if (p.lift !== null) parts.push(`pooled over all books: ${formatLift(p.lift)}`);
   if (p.authorPerMillion !== null && p.backgroundPerMillion !== null) parts.push(`${p.authorPerMillion} per million tokens here vs ${p.backgroundPerMillion} in the background`);
@@ -105,9 +124,10 @@ const SLOT_LABEL: Record<string, string> = {
 
 export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: AuthorResult }) {
   const [open, setOpen] = useState(false);
-  const examples = spread(p.examples);
+  const note = entryNote(r, p);
+  const examples = spread(p.examples, note?.demote);
   const shown = open ? examples : examples.slice(0, 1);
-  const coverage = p.booksWith !== null && p.nBooks !== null ? `in ${p.booksWith}/${p.nBooks} ${r.source === "local" ? "texts" : "books"}` : null;
+  const coverage = p.booksWith !== null && p.nBooks !== null ? `in ${p.booksWith}/${p.nBooks} ${r.source === "local" || pooled(r) ? "texts" : "books"}` : null;
   return (
     <li class="pattern">
       <div class="phead">
@@ -116,8 +136,8 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
       </div>
       <div class="meta">
         {p.bgRare ? (
-          <span class="badge lift rare" title={`${p.bgHits ?? 0} hits in the ${r?.background?.books ?? 162} background texts: too few to quote a ratio. ${liftTitle(p)}`}>
-            almost absent in general English
+          <span class="badge lift rare" title={`${p.bgHits ?? 0} hits in ${r?.background?.books ?? 162} background texts: too few to quote a ratio. ${liftTitle(p)}`}>
+            almost absent in the background
           </span>
         ) : shownLift(p) !== null && (
           <span class="badge lift" title={liftTitle(p)}>
@@ -130,15 +150,19 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
           </span>
         )}
         {(p.kind === "orthography" || p.family === "O") && (
-          <span class="badge ortho" title="Both spellings are common in general English; the choice is often the publisher's house style, not the author's.">
+          <span class="badge ortho" title="Both spellings are common in the background; the choice is often the publisher's house style, not the author's.">
             spelling, often the publisher's
           </span>
         )}
         {coverage && <span class={p.booksWith === p.nBooks ? "badge cov full" : "badge cov"}>{coverage}</span>}
+        {coverage && p.booksWith !== null && p.nBooks !== null && p.booksWith < 0.75 * p.nBooks && pooled(r) && (
+          <span class="fam pooled" title={POOLING_NOTE}>short texts pooled</span>
+        )}
         <SpeechBadge share={p.speechShare} />
         <BookStrip p={p} r={r} />
         {p.family && !isGroup(p.family) && <span class="fam">{familyLabel(p.family)}</span>}
       </div>
+      {note && <p class="entry-note">{note.note}</p>}
       {p.fillers.length > 0 && (
         <div class="fillers">
           {p.fillers.map((g) =>

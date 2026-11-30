@@ -1,6 +1,8 @@
 import { useMemo, useState } from "preact/hooks";
-import { type AuthorResult, RANKING_HELP, SUBJECT_HELP } from "../lib/model.ts";
+import { type AuthorResult, POOLING_NOTE, pooled, RANKING_HELP, SUBJECT_HELP } from "../lib/model.ts";
 import { familyLabel, PatternCard } from "./PatternCard.tsx";
+
+const plural = (label: string) => (label.endsWith("s") ? label : label.endsWith("dialect") ? label : label + "s");
 
 export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRanking?: string }) {
   const [rid, setRid] = useState(initialRanking && r.rankings.some((x) => x.id === initialRanking) ? initialRanking : r.rankings[0]?.id);
@@ -30,7 +32,7 @@ export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRank
             Show{" "}
             <select value={fam} onChange={(e) => setFam((e.target as HTMLSelectElement).value)}>
               <option value="all">all kinds</option>
-              {families.map((f) => <option value={f}>{familyLabel(f)}s</option>)}
+              {families.map((f) => <option value={f}>{plural(familyLabel(f))}</option>)}
             </select>
           </label>
         )}
@@ -39,6 +41,7 @@ export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRank
       {RANKING_HELP[ranking.id] && (
         <p class="rhelp">
           <strong>{ranking.label}.</strong> {RANKING_HELP[ranking.id]}
+          {ranking.id === "cinnamon" && pooled(r) && ` ${POOLING_NOTE}`}
         </p>
       )}
       <ol class="patterns">

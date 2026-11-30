@@ -88,7 +88,7 @@ export function How() {
         must occur in at least three quarters of the books and about 3 times per 100,000 words, it is penalised when its rate
         differs a lot between the books or clumps in scenes, and only patterns with a clear lift are shown. Single function words
         lose naturally. The ×N on each pattern is the <em>typical</em> lift: in the author's median book, how many times as often
-        it occurs as in general English. Conrad's <em>immobility</em> is ×144 by that measure; the cautious ranking value (×5.7) and
+        it occurs as in the background. Conrad's <em>immobility</em> is ×144 by that measure; the cautious ranking value (×5.7) and
         the lift pooled over all books are in the badge's tooltip.
       </p>
       <p>
@@ -104,14 +104,14 @@ export function How() {
         so they are not series vocabulary, but they are subject matter, not habits of language. A pattern goes to the collapsed{" "}
         <strong>Recurring subject matter</strong> section when its only content word is a thing, being, place or group in{" "}
         <a href="https://wordnet.princeton.edu/">WordNet</a>'s noun classes and the word alone is used at least three times as often as
-        in general English. Abstract nouns (<em>misgiving</em>), rare synonyms of common words (<em>edifice</em> for building: a choice
+        in the background. Abstract nouns (<em>misgiving</em>), rare synonyms of common words (<em>edifice</em> for building: a choice
         of words) and everyday person nouns (<em>girl</em>, <em>captain</em>) stay habits, and so do constructions around a noun
         (<em>hand upon</em>).
       </p>
 
       <h2>The background</h2>
       <p>
-        “General English” here is 162 Project Gutenberg books by other authors (18.3 million tokens). The site ships it as a model of
+        The classic background is 162 Project Gutenberg books by other authors born before about 1900 (18.3 million tokens). Every ×N on the classic pages is measured against these books, not against all of English. The site ships it as a model of
         1.19 million patterns with their counts and how they vary between books (7.91 MB gzipped). Your texts and the background go
         through the same tokenizer and part-of-speech tagger (<a href="https://winkjs.org/wink-nlp/">wink-nlp</a>), which is why the
         whole analysis can run in the browser. The tagger is right about 95% of the time, and its mistakes can leak into the
@@ -121,10 +121,10 @@ export function How() {
 
       <h2>Era and backgrounds</h2>
       <p>
-        “More often than general English” depends on whose English. Against the classic background, Frank Herbert's 1950s stories
+        “More often than the background” depends on which background. Against the classic background, Frank Herbert's 1950s stories
         light up with <em>someone</em>, <em>onto</em>, <em>around</em> and <em>we've</em>: that is mid-century English, not Herbert. So there is a
-        second background, 526 magazine stories and novels from 1925–1965 by 312 other authors, about a third of them science
-        fiction (17.7 million tokens, 7.2 MB). Against it those era words drop out and his own habits stay (short tags like <em>“…,” said Goré.</em>,
+        second background, 526 magazine stories and novels from 1925–1965 by 312 other authors, where about two-thirds of the
+        texts but a third of the words are science fiction (17.7 million tokens, 7.2 MB). Against it those era words drop out and his own habits stay (short tags like <em>“…,” said Goré.</em>,
         sentences opening with <em>Presently,</em>). The gallery has a mid-century section of ten authors compared with it, and the
         analyzer lets you pick either: choose the one closest to your texts' era. Neither is contemporary English; for books
         written today the mid-century one is closer but still imperfect. Most mid-century texts are short stories, so texts under

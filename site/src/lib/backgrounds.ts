@@ -1,4 +1,4 @@
-// The background models of general English the site can compare with. Each is a release asset
+// The background models (other authors' books of an era) the site can compare with. Each is a release asset
 // served next to the page (see .github/workflows/pages.yml); the gallery has one section per era.
 export interface Background {
   id: "classic" | "mid";
@@ -25,7 +25,7 @@ export const BACKGROUNDS: Background[] = [
     label: "Mid-century fiction (1925–1965)",
     title: "Mid-century",
     file: "background-mid.bin.gz",
-    about: "526 magazine stories and novels from 1925–1965 by other authors, a third of them science fiction (17.7 million tokens)",
+    about: "526 magazine stories and novels from 1925–1965 by other authors; about two-thirds of the texts but a third of the words are science fiction (17.7 million tokens)",
   },
 ];
 

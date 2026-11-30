@@ -44,7 +44,7 @@ export function Gallery({ era = "classic" }: { era?: "classic" | "mid" }) {
         <p class="lede">
           Ray Bradbury's favourite word was <em>cinnamon</em>; Ben Blatt counted words like it in <cite>Nabokov's Favorite Word Is Mauve</cite>.
           This project casts a wider net: words, phrases, constructions such as <span class="inline-pat">not … but</span>, even sentence
-          lengths. It keeps only what an author uses more than general English does <em>and</em> in all their different books, so the
+          lengths. It keeps only what an author uses more than other writers of the time do <em>and</em> in all their different books, so the
           vocabulary of one series, like <em>Fremen</em> or <em>Barsoom</em>, does not count.
         </p>
         <p class="lede-links">
@@ -72,7 +72,7 @@ export function Gallery({ era = "classic" }: { era?: "classic" | "mid" }) {
       <section class="gallery">
         <h2>{index ? classic.length : 22} classic authors</h2>
         <p class="note">
-          Each list compares all of the author's books in the corpus with 162 Project Gutenberg books by other authors. <span class="key"><span class="badge lift">×12</span> = in a typical book of the author, 12 times as often as in general English</span>, <span class="key"><span class="badge cov full">in 7/7 books</span> = found in every book</span>.
+          Each list compares all of the author's books in the corpus with 162 Project Gutenberg books by other authors. <span class="key"><span class="badge lift">×12</span> = in a typical book of the author, 12 times as often as in the background</span>, <span class="key"><span class="badge cov full">in 7/7 books</span> = found in every book</span>.
         </p>
         {err && <p class="error">Could not load the gallery: {err}</p>}
         {!index && !err && <p class="note">Loading…</p>}

@@ -112,7 +112,7 @@ export function Analyze() {
     <article class="analyze">
       <h1>Find the cinnamon expressions in your own books</h1>
       <p class="privacy">
-        <strong>Nothing is uploaded.</strong> The page downloads one file, an 8 MB model of general English, and then works offline:
+        <strong>Nothing is uploaded.</strong> The page downloads one file, an 8 MB background model (pattern counts from other authors' books), and then works offline:
         your texts are read, tagged and mined in a Web Worker inside this browser tab. There are no cookies and no analytics.
       </p>
       <div class="why">
