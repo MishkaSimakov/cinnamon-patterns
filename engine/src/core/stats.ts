@@ -84,8 +84,9 @@ export function auc(pos: ArrayLike<number>, neg: ArrayLike<number>): number {
   const n1 = pos.length, n0 = neg.length;
   if (!n1 || !n0) return 0.5;
   const all: [number, number][] = [];
-  for (let i = 0; i < n1; i++) all.push([pos[i], 1]);
-  for (let i = 0; i < n0; i++) all.push([neg[i], 0]);
+  const v = (x: number) => (Number.isNaN(x) ? -Infinity : x); // NaN would break tie grouping
+  for (let i = 0; i < n1; i++) all.push([v(pos[i]), 1]);
+  for (let i = 0; i < n0; i++) all.push([v(neg[i]), 0]);
   all.sort((a, b) => a[0] - b[0]);
   let rankSum = 0;
   for (let i = 0; i < all.length;) {

@@ -1,7 +1,8 @@
 // Report building: per pattern rendering, rates, book coverage, scores and example fragments
 // drawn round-robin from different books; JSON and Markdown renderings.
 import { FAMILY_NAMES, renderKey, specA, specB, specFamily, FAM_G } from "./lattice.js";
-import type { Session } from "./mine.js";
+import type { CinnamonCluster, Session } from "./mine.js";
+import { fillersOf, type Fillers, highlightRanges, type TOcc } from "./extend.js";
 import { VARIANTS, type Variant } from "./scoring.js";
 import { F_BOUND, type Doc } from "./tokenize.js";
 import { symbols } from "./symbols.js";
@@ -34,6 +35,22 @@ export interface PatternReport {
   minBookAuc: number;
   members: string[];
   examples: Fragment[];
+  // ---- added in engine 0.2 (all optional for older readers) ----
+  /** class slots and the gap with their most frequent literal fillers */
+  fillers?: Fillers[];
+  /** cinnamon-ranking details */
+  cinnamon?: {
+    robustLift: number; // lift held by ~80 % of the books (q-quantile, shrunk)
+    coverage: number; // share of books containing it
+    medianPer100kWords: number; // median per-book rate, per 100k words (1 word ≈ 1.2 tokens)
+    backgroundExact: boolean; // false: background count is an upper bound (template longer than the lattice)
+  };
+  /** key of the lattice pattern the template was grown from (equals key when not extended) */
+  baseKey?: string;
+  /** extension steps applied (left, right, gapfill, specialise) */
+  extendedBy?: string[];
+  /** true when ratio is a lower bound (background count bounded, not counted) */
+  ratioIsLowerBound?: boolean;
 }
 
 export interface Report {
@@ -46,18 +63,140 @@ export interface Report {
   timingsMs: Record<string, number>;
   patterns: PatternReport[];
   unattested: { word: string; count: number; booksWith: number; capitalisedShare: number }[];
+  /** added in 0.2: the attribution fingerprint (hybrid ranking) next to a cinnamon list */
+  fingerprint?: PatternReport[];
 }
 
-const ENGINE = "cinnamon-engine 0.1";
+const ENGINE = "cinnamon-engine 0.2";
 
 export function buildReport(session: Session, variant: Variant = session.opts.variant, k = session.opts.topK): Report {
   const t0 = performance.now();
-  const clusters = session.cluster(variant, k);
+  const patterns = variant === "cinnamon" ? cinnamonPatterns(session, k) : latticePatterns(session, variant, k);
+  const fingerprint = variant === "cinnamon" && session.opts.fingerprintK > 0
+    ? latticePatterns(session, "fingerprint", session.opts.fingerprintK) : undefined;
+  const bg = session.bg;
+  const N = bg.header.nTokens;
+  // unattested words obey the cinnamon coverage rule and the name filter
+  const minBooks = Math.max(Math.min(session.n, 2), Math.ceil(session.opts.cinnamon.coverage * session.n - 1e-9));
+  const unattested = [...session.unattestedCounts.entries()]
+    .map(([sym, a]) => {
+      const count = a.reduce((x, y) => x + y, 0);
+      return {
+        word: symbols.str[sym], count, booksWith: a.filter((x) => x > 0).length,
+        capitalisedShare: round((session.unattestedCap.get(sym) ?? 0) / count, 3),
+      };
+    })
+    .filter((u) => u.count >= session.opts.minCount && u.booksWith >= minBooks && u.capitalisedShare <= session.opts.maxCapShare)
+    .sort((a, b) => b.booksWith - a.booksWith || b.count - a.count)
+    .slice(0, session.opts.unattested);
+  session.timings.report = performance.now() - t0;
+  const rep: Report = {
+    engine: ENGINE,
+    variant,
+    books: session.docs.map((d) => ({ name: d.name, tokens: d.exposure, sentences: d.nSentences })),
+    background: { tokens: N, books: bg.header.nBooks, patterns: bg.size },
+    candidates: session.timings.candidates ?? 0,
+    pool: session.pool.length,
+    timingsMs: Object.fromEntries(Object.entries(session.timings).filter(([k]) => k !== "candidates").map(([k, v]) => [k, Math.round(v)])),
+    patterns,
+    unattested,
+  };
+  if (fingerprint) rep.fingerprint = fingerprint;
+  return rep;
+}
+
+/** Cinnamon list: maximal templates of the cinnamon clusters. */
+export function cinnamonPatterns(session: Session, k: number): PatternReport[] {
   const bg = session.bg;
   const N = bg.header.nTokens;
   const totalE = session.E.reduce((a, b) => a + b, 0);
-  const patterns: PatternReport[] = clusters.map((c, r) => {
-    const s = c.rep;
+  return session.cinnamonClusters(k).map((cc: CinnamonCluster, r) => {
+    const h = cc.cluster.head;
+    const i = session.pool[h];
+    if (!cc.template || !cc.stats) {
+      const p = latticeEntry(session, h, cc.cluster.members, "cinnamon", r);
+      return p;
+    }
+    const st = cc.stats;
+    const tot = st.counts.reduce((a, b) => a + b, 0);
+    const bgc = Math.max(st.bgCount, 0.5);
+    const mu = bgc / N;
+    const scores: Record<string, number> = {};
+    for (const v of VARIANTS) scores[v] = round(session.scores[v][h], 4);
+    scores.cinnamon = round(st.cin, 4);
+    const fam = cc.steps.length ? "X" : session.keys[h].slice(0, 1);
+    const fillers = fillersOf(session.docs, cc.template);
+    const out: PatternReport = {
+      rank: r + 1,
+      key: cc.key,
+      rendering: renderKey(cc.key),
+      family: fam,
+      score: round(st.cin, 4),
+      scores,
+      ratio: round(tot / totalE / mu, 3),
+      authorPerMillion: round((tot / totalE) * 1e6, 2),
+      backgroundPerMillion: round(mu * 1e6, 3),
+      backgroundBooks: `${st.bgExact ? "" : "≤"}${st.bgBooks}/${bg.header.nBooks}`,
+      booksWith: st.counts.filter((x) => x > 0).length,
+      nBooks: session.n,
+      perBook: st.counts.map((x, d) => ({
+        book: session.docs[d].name, count: x, perMillion: round((x / session.E[d]) * 1e6, 2),
+        ratio: round(x / session.E[d] / mu, 3),
+      })),
+      withinAuthor: round(st.kw, 4),
+      minBookAuc: round(session.diag!.minBookAuc[h], 4),
+      members: cc.cluster.members.filter((m) => session.keys[m] !== cc.key).map((m) => renderKey(session.keys[m])).slice(0, 30),
+      examples: templateExamples(session, cc.template.occ, session.opts.examples),
+      cinnamon: {
+        robustLift: round(Math.exp(st.robust), 3),
+        coverage: round(st.coverage, 3),
+        medianPer100kWords: round(st.medianRate * 1.2e5, 2),
+        backgroundExact: st.bgExact,
+      },
+      baseKey: session.keys[h],
+      extendedBy: cc.steps,
+      ratioIsLowerBound: !st.bgExact,
+    };
+    if (fillers.length) out.fillers = fillers;
+    void i;
+    return out;
+  });
+}
+
+/** Round-robin fragments from template occurrences (gap not highlighted). */
+export function templateExamples(session: Session, occ: TOcc[], k: number): Fragment[] {
+  const byDoc = new Map<number, TOcc[]>();
+  for (const o of occ) {
+    if (!byDoc.has(o.doc)) byDoc.set(o.doc, []);
+    byDoc.get(o.doc)!.push(o);
+  }
+  const docs = [...byDoc.keys()].sort((a, b) => byDoc.get(b)!.length - byDoc.get(a)!.length || a - b);
+  const out: Fragment[] = [];
+  for (let round = 0; out.length < k && round < 50; round++) {
+    let added = false;
+    for (const d of docs) {
+      if (out.length >= k) break;
+      const list = byDoc.get(d)!;
+      if (round >= list.length) continue;
+      const o = list[Math.floor(((round * 0.618 + 0.31) % 1) * list.length)];
+      out.push(fragmentTokens(session.docs[d], o.start, o.end, highlightRanges(o)));
+      added = true;
+    }
+    if (!added) break;
+  }
+  return out;
+}
+
+/** Ranked lattice patterns of a variant (the 0.1 report list). */
+export function latticePatterns(session: Session, variant: Variant, k: number): PatternReport[] {
+  return session.cluster(variant, k).map((c, r) => latticeEntry(session, c.rep, c.members, variant, r));
+}
+
+function latticeEntry(session: Session, s: number, members: number[], variant: Variant, r: number): PatternReport {
+  const bg = session.bg;
+  const N = bg.header.nTokens;
+  const totalE = session.E.reduce((a, b) => a + b, 0);
+  {
     const i = session.pool[s];
     const counts = session.bookCounts(s);
     const tot = counts.reduce((a, b) => a + b, 0);
@@ -84,33 +223,10 @@ export function buildReport(session: Session, variant: Variant = session.opts.va
       })),
       withinAuthor: round(session.diag!.kw[s], 4),
       minBookAuc: round(session.diag!.minBookAuc[s], 4),
-      members: c.members.filter((m) => m !== s).map((m) => renderKey(session.keys[m])),
+      members: members.filter((m) => m !== s).map((m) => renderKey(session.keys[m])),
       examples: examples(session, s, session.opts.examples),
     };
-  });
-  const unattested = [...session.unattestedCounts.entries()]
-    .map(([sym, a]) => {
-      const count = a.reduce((x, y) => x + y, 0);
-      return {
-        word: symbols.str[sym], count, booksWith: a.filter((x) => x > 0).length,
-        capitalisedShare: round((session.unattestedCap.get(sym) ?? 0) / count, 3),
-      };
-    })
-    .filter((u) => u.count >= session.opts.minCount && u.booksWith >= Math.min(session.n, 2))
-    .sort((a, b) => b.booksWith - a.booksWith || b.count - a.count)
-    .slice(0, session.opts.unattested);
-  session.timings.report = performance.now() - t0;
-  return {
-    engine: ENGINE,
-    variant,
-    books: session.docs.map((d) => ({ name: d.name, tokens: d.exposure, sentences: d.nSentences })),
-    background: { tokens: N, books: bg.header.nBooks, patterns: bg.size },
-    candidates: session.timings.candidates ?? 0,
-    pool: session.pool.length,
-    timingsMs: Object.fromEntries(Object.entries(session.timings).filter(([k]) => k !== "candidates").map(([k, v]) => [k, Math.round(v)])),
-    patterns,
-    unattested,
-  };
+  }
 }
 
 function round(x: number, d: number): number {
@@ -158,6 +274,12 @@ function specOfKey(key: string): { gapped: boolean; a: number; b: number } {
 const MAX_SIDE = 110;
 
 export function fragment(doc: Doc, start: number, end: number, spec: { gapped: boolean; a: number; b: number }): Fragment {
+  const r: [number, number][] = spec.gapped ? [[start, start + spec.a], [end - spec.b, end]] : [[start, end]];
+  return fragmentTokens(doc, start, end, r);
+}
+
+/** Fragment around tokens [start, end) highlighting the given token ranges. */
+export function fragmentTokens(doc: Doc, start: number, end: number, tokRanges: [number, number][]): Fragment {
   // match char range (skip a leading sentence marker)
   let ms = start;
   while (ms < end - 1 && doc.flags[ms] & F_BOUND) ms++;
@@ -173,10 +295,12 @@ export function fragment(doc: Doc, start: number, end: number, spec: { gapped: b
   if (mcs - fcs > MAX_SIDE) fcs = cutLeft(doc.text, mcs - MAX_SIDE);
   if (fce - mce > MAX_SIDE) fce = cutRight(doc.text, mce + MAX_SIDE);
   const ranges: [number, number][] = [];
-  if (spec.gapped) {
-    ranges.push([mcs, doc.ce[ms + spec.a - 1]]);
-    ranges.push([doc.cs[end - spec.b], mce]);
-  } else ranges.push([mcs, mce]);
+  for (const [x, y] of tokRanges) {
+    let x2 = x;
+    while (x2 < y - 1 && doc.flags[x2] & F_BOUND) x2++;
+    if (doc.flags[x2] & F_BOUND) continue;
+    ranges.push([doc.cs[x2], doc.ce[y - 1]]);
+  }
   // build collapsed text with highlight offsets
   let text = "";
   const highlights: [number, number][] = [];
@@ -230,9 +354,17 @@ export function reportMarkdown(r: Report, title = "Cinnamon expressions"): strin
   for (const p of r.patterns) {
     lines.push(`## ${p.rank}. \`${p.rendering}\``, "");
     lines.push(`×${p.ratio.toFixed(2)} vs background (${p.authorPerMillion} vs ${p.backgroundPerMillion} per million tokens; background books ${p.backgroundBooks}) · in ${p.booksWith}/${p.nBooks} books · family ${p.family}`);
+    if (p.cinnamon) lines.push(`Robust lift ×${p.cinnamon.robustLift.toFixed(1)} (held in ~80 % of books) · median ${p.cinnamon.medianPer100kWords} per 100k words${p.ratioIsLowerBound ? " · background count bounded: ratio is a lower bound" : ""}`);
+    for (const f of p.fillers ?? []) lines.push(`Fillers of \`${f.slot}\` (${f.distinct} distinct): ${f.top.map((t) => `${t.text} (${t.count})`).join(", ")}`);
     if (p.members.length) lines.push(`Also covers: ${p.members.slice(0, 6).map((m) => "`" + m + "`").join(", ")}`);
     lines.push("");
     for (const f of p.examples) lines.push(`- *${f.book}*: ${fragmentMarkdown(f)}`);
+    lines.push("");
+  }
+  if (r.fingerprint?.length) {
+    lines.push("## Fingerprint (attribution ranking)", "");
+    lines.push("| # | pattern | × background | books | score |", "|---|---|---|---|---|");
+    for (const p of r.fingerprint) lines.push(`| ${p.rank} | \`${p.rendering.replace(/\|/g, "\\|")}\` | ×${p.ratio.toFixed(2)} | ${p.booksWith}/${p.nBooks} | ${p.score.toFixed(3)} |`);
     lines.push("");
   }
   if (r.unattested.length) {

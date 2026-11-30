@@ -17,6 +17,8 @@ export const VARIANTS = [
   "mia", // chunk soft-min AUC − λ·within-author discriminability, gated by a book-level bound
   "miab", // book soft-min percentile − λ·within-author discriminability + β·tanh(margin)
   "hybrid", // two bands interleaved: frequent patterns by mia, rare ones by miab
+  "fingerprint", // = hybrid: the attribution fingerprint
+  "cinnamon", // robust lift across books with coverage/frequency floors (display default)
 ] as const;
 export type Variant = (typeof VARIANTS)[number];
 
@@ -177,6 +179,8 @@ export interface AllScores {
   mia: number;
   miab: number;
   hybrid: number;
+  fingerprint: number;
+  cinnamon: number;
   // diagnostics
   minBookAuc: number;
   kw: number;

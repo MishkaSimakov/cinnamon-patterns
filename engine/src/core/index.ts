@@ -10,6 +10,8 @@ export * from "./report.js";
 export * from "./scoring.js";
 export * from "./stats.js";
 export * from "./tokenize.js";
+export * from "./cinnamon.js";
+export * from "./extend.js";
 export { symbols } from "./symbols.js";
 
 /** Tokenise, mine and report in one call. Needs ≥ 2 texts (3+ recommended). */

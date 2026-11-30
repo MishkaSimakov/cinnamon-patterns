@@ -10,6 +10,11 @@ import {
   type Variant, VARIANTS,
 } from "./scoring.js";
 import { type Doc, F_ALPHA, F_CAPMID, F_FUNC, F_PROPN, tokenize } from "./tokenize.js";
+import { type CinnamonParams, cinnamonBook, cinnamonScore, DEFAULT_CINNAMON } from "./cinnamon.js";
+import {
+  type ExtendContext, extendTemplate, type Template, type TemplateStats, templateKey, templateOf, templateOverlap,
+  type TOcc, toTOcc,
+} from "./extend.js";
 import { symbols } from "./symbols.js";
 
 export interface TextInput {
@@ -38,10 +43,14 @@ export interface AnalyzeOptions {
   subsumeRatio: number; // literal words/phrases at least this distinctive absorb their extensions
   families: string; // pattern families allowed in rankings (subset of "WLAGS")
   bandRate: number; // background rate (per token) separating frequent from rare patterns
+  cinnamon: CinnamonParams;
+  extendMinShare: number; // a template extension keeps at least this share of the matches
+  extendMaxLen: number; // longest template (tokens; 0 disables extension)
+  fingerprintK: number; // fingerprint (hybrid) patterns added to a cinnamon report
 }
 
 export const DEFAULT_OPTIONS: AnalyzeOptions = {
-  variant: "hybrid",
+  variant: "cinnamon",
   topK: 50,
   minCount: 5,
   minBooks: 2,
@@ -61,12 +70,28 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   subsumeRatio: 2,
   families: "WLAGS",
   bandRate: 1e-4,
+  cinnamon: DEFAULT_CINNAMON,
+  extendMinShare: 0.4,
+  extendMaxLen: 8,
+  fingerprintK: 20,
 };
 
 export interface Occurrences {
   doc: Int32Array;
   start: Int32Array;
   end: Int32Array;
+}
+
+export interface CinnamonCluster {
+  cluster: Cluster;
+  template: Template | null; // null for sentence-length patterns
+  stats: TemplateStats | null;
+  steps: string[]; // extension operations applied to the head
+  key: string;
+}
+
+function cinOf(c: CinnamonCluster, s: Session): number {
+  return c.stats ? c.stats.cin : s.scores.cinnamon[c.cluster.head];
 }
 
 export interface Cluster {
@@ -100,6 +125,11 @@ export class Session {
   scores: Record<string, Float64Array> = {};
   diag: { minBookAuc: Float64Array; kw: Float64Array; booksWith: Float64Array; ratio: Float64Array } | null = null;
   perBookAuc: Float64Array[] = [];
+  /** cinnamon book-level part per pool slot */
+  cinRobust = new Float64Array(0);
+  cinOk = new Uint8Array(0);
+  cinCoverage = new Float64Array(0);
+  cinMedianRate = new Float64Array(0);
   // chunks
   chunkDoc!: Int32Array;
   chunkE!: Float64Array;
@@ -107,12 +137,18 @@ export class Session {
   nChunks = 0;
   chunkCounts: Uint16Array | null = null;
   occ = new Map<number, Occurrences>();
+  occFull = new Map<number, TOcc[]>();
+  /** clusters of the last cinnamonClusters() call (report order) */
+  lastCinnamon: CinnamonCluster[] | null = null;
   timings: Record<string, number> = {};
 
   constructor(docs: Doc[], bg: BackgroundModel, opts: Partial<AnalyzeOptions> = {}) {
     this.docs = docs;
     this.bg = bg;
-    this.opts = { ...DEFAULT_OPTIONS, ...opts, params: { ...DEFAULT_SCORE_PARAMS, ...(opts.params ?? {}) } };
+    this.opts = {
+      ...DEFAULT_OPTIONS, ...opts, params: { ...DEFAULT_SCORE_PARAMS, ...(opts.params ?? {}) },
+      cinnamon: { ...DEFAULT_CINNAMON, ...(opts.cinnamon ?? {}) },
+    };
     this.n = docs.length;
     this.E = Float64Array.from(docs.map((d) => d.exposure));
     this.L = bg.header.chunkLen;
@@ -184,7 +220,7 @@ export class Session {
     const totalE = this.E.reduce((a, b) => a + b, 0);
     const cand: number[] = [];
     const nameFlag: boolean[] = [];
-    const bookScores: { ratio: number; blatt: number; blattW: number; lcb: number; margin: number; bookauc: number; booksWith: number; zproxy: number }[] = [];
+    const bookScores: { ratio: number; blatt: number; blattW: number; lcb: number; margin: number; bookauc: number; booksWith: number; zproxy: number; cin: number; cinOk: boolean; cinCov: number; cinMed: number }[] = [];
     const N = bg.header.nTokens;
     for (let i = 0; i < bg.size; i++) {
       let tot = 0, bw = 0;
@@ -206,8 +242,9 @@ export class Session {
       nameFlag.push(isName);
       const rateA = tot / totalE;
       const zproxy = 1 - Math.exp(-rateA * this.L) - bg.Dc[i] / Math.max(1, bg.header.nChunks);
+      const cb = cinnamonBook(x, this.E, bg.C[i], N, opts.cinnamon);
       cand.push(i);
-      bookScores.push({ ...s, zproxy });
+      bookScores.push({ ...s, zproxy, cin: cb.ok && !isName ? cb.robust : -Infinity, cinOk: cb.ok, cinCov: cb.coverage, cinMed: cb.medianRate });
     }
     // sub-pattern explanation (closed-pattern rule): P is explained by a sub-pattern S when
     // its pooled rate ratio is not at least minLift × that of S.
@@ -235,7 +272,7 @@ export class Session {
     // pool = union of the top of each cheap ranking (our rankings skip explained patterns)
     const budget = opts.candidateBudget;
     const chosen = new Set<number>();
-    const rankings: (keyof (typeof bookScores)[number])[] = ["lcb", "margin", "bookauc", "ratio", "blatt", "blattW", "zproxy"];
+    const rankings: ("lcb" | "margin" | "bookauc" | "ratio" | "blatt" | "blattW" | "zproxy" | "cin")[] = ["lcb", "margin", "bookauc", "ratio", "blatt", "blattW", "zproxy", "cin"];
     const per = Math.ceil(budget / rankings.length);
     const order = cand.map((_, j) => j);
     for (const r of rankings) {
@@ -268,7 +305,15 @@ export class Session {
     this.keys = new Array(P);
     this.isName = new Uint8Array(P);
     this.explainedBy = new Int32Array(P).fill(-1);
+    this.cinRobust = new Float64Array(P);
+    this.cinOk = new Uint8Array(P);
+    this.cinCoverage = new Float64Array(P);
+    this.cinMedianRate = new Float64Array(P);
     sel.forEach((j, s) => {
+      this.cinRobust[s] = bookScores[j].cin;
+      this.cinOk[s] = bookScores[j].cinOk && Number.isFinite(bookScores[j].cin) ? 1 : 0;
+      this.cinCoverage[s] = bookScores[j].cinCov;
+      this.cinMedianRate[s] = bookScores[j].cinMed;
       this.isName[s] = nameFlag[j] ? 1 : 0;
       const e = explainJ[j];
       this.explainedBy[s] = e === -1 ? -1 : e === -2 ? -2 : this.poolOf[cand[e]];
@@ -354,6 +399,10 @@ export class Session {
       this.scores.mia[s] = miaScore(r.chunkauc, r.kw, gate, p);
       this.scores.miab[s] = miabScore(this.scores.bookauc[s], r.kw, this.scores.margin[s], p);
       this.scores.hybrid[s] = this.isFrequent(s) ? this.scores.mia[s] : this.scores.miab[s];
+      this.scores.fingerprint[s] = this.scores.hybrid[s];
+      this.scores.cinnamon[s] = this.cinOk[s]
+        ? cinnamonScore({ robust: this.cinRobust[s], coverage: this.cinCoverage[s], medianRate: this.cinMedianRate[s], ok: true }, r.kw, this.opts.cinnamon)
+        : -Infinity;
       this.diag!.minBookAuc[s] = r.minBookAuc;
       this.diag!.kw[s] = r.kw;
       this.perBookAuc[s] = r.perBook;
@@ -362,7 +411,7 @@ export class Session {
 
   /** Pool slots ranked by a variant (finite scores only), ties broken by LCB. */
   rank(variant: Variant): number[] {
-    if (variant === "hybrid") return this.rankHybrid();
+    if (variant === "hybrid" || variant === "fingerprint") return this.rankHybrid();
     const sc = this.scores[variant];
     const lcb = this.scores.lcb;
     const idx: number[] = [];
@@ -372,7 +421,8 @@ export class Session {
     for (let s = 0; s < this.pool.length; s++) {
       if (!Number.isFinite(sc[s])) continue;
       if (filterNames && this.isName[s]) continue;
-      if (!baseline && this.explainedBy[s] !== -1) continue;
+      // the cinnamon ranking keeps explained patterns: its representatives are maximal forms
+      if (!baseline && variant !== "cinnamon" && this.explainedBy[s] !== -1) continue;
       if (!this.opts.families.includes(this.keys[s][0])) continue;
       idx.push(s);
     }
@@ -475,6 +525,84 @@ export class Session {
     return r;
   }
 
+  /**
+   * Every occurrence (up to `cap` per pattern) of the given pool slots, aligned for template
+   * extension; one pass over the texts.
+   */
+  fullOccurrences(slots: number[], cap = 40000): Map<number, TOcc[]> {
+    const want = new Map<number, TOcc[]>();
+    for (const s of slots) if (!this.occFull.has(s)) want.set(s, []);
+    if (want.size) {
+      const bg = this.bg, lat = bg.header.lattice;
+      this.docs.forEach((doc, d) => {
+        enumerate(doc, lat, (h1, h2, spec, start, end) => {
+          const i = bg.lookup(h1, h2);
+          if (i < 0) return;
+          const sl = this.poolOf[i];
+          if (sl < 0) return;
+          const a = want.get(sl);
+          if (!a || a.length >= cap) return;
+          a.push(toTOcc(d, spec, start, end));
+        });
+      });
+      for (const [k, v] of want) this.occFull.set(k, v);
+    }
+    const out = new Map<number, TOcc[]>();
+    for (const s of slots) out.set(s, this.occFull.get(s)!);
+    return out;
+  }
+
+  /** Extension context for maximal templates. */
+  extendContext(): ExtendContext {
+    return {
+      docs: this.docs, bg: this.bg, E: this.E, L: this.L, cp: this.opts.cinnamon,
+      minShare: this.opts.extendMinShare, maxLen: this.opts.extendMaxLen, maxSteps: 6,
+    };
+  }
+
+  /**
+   * Cinnamon clusters with maximal representatives: each cluster head is extended to its most
+   * specific readable template (see extend.ts); clusters reaching the same template merge.
+   */
+  cinnamonClusters(k = this.opts.topK): CinnamonCluster[] {
+    const clusters = this.cluster("cinnamon", Math.ceil(k * 1.25));
+    const heads = clusters.map((c) => c.head);
+    const occ = this.fullOccurrences(heads);
+    const ctx = this.extendContext();
+    const out: CinnamonCluster[] = [];
+    const byKey = new Map<string, CinnamonCluster>();
+    for (const c of clusters) {
+      const h = c.head;
+      const i = this.pool[h];
+      const doc = this.docs[this.firstDoc[i]];
+      const slots = templateOf(doc, this.specOf[i], this.firstStart[i], this.firstEnd[i]);
+      let res: CinnamonCluster;
+      const seedBg = { count: this.bg.C[i], books: this.bg.Db[i] };
+      if (!slots || this.opts.extendMaxLen <= 0) {
+        res = { cluster: c, template: null, stats: null, steps: [], key: this.keys[h] };
+      } else {
+        const seed: Template = { slots, occ: occ.get(h)! };
+        const ext = extendTemplate(ctx, seed, seedBg);
+        const key = ext.steps.length ? templateKey(ext.t.slots) : this.keys[h];
+        res = { cluster: c, template: ext.t, stats: ext.st, steps: ext.steps, key };
+      }
+      // same template, or ≥ 50 % of its matches inside an earlier template: one habit
+      let prev = byKey.get(res.key);
+      if (!prev && res.template) {
+        prev = out.find((q) => q.template && templateOverlap(res.template!.occ, q.template.occ) >= 0.5);
+      }
+      if (prev) {
+        prev.cluster.members.push(...c.members);
+        continue;
+      }
+      byKey.set(res.key, res);
+      out.push(res);
+    }
+    out.sort((a, b) => cinOf(b, this) - cinOf(a, this));
+    this.lastCinnamon = out.slice(0, k);
+    return this.lastCinnamon;
+  }
+
   /** Collect occurrences for the clustering scans of several variants in one pass. */
   prefetch(variants: readonly Variant[], k = this.opts.topK): void {
     const want = new Set<number>();
@@ -545,7 +673,7 @@ export class Session {
     const clusterOf = new Map<number, number>();
     clusters.forEach((c, ci) => c.members.forEach((m) => clusterOf.set(m, ci)));
     const baseline = variant === "ratio" || variant === "zeta" || variant === "blatt" || variant === "blattW";
-    if (!baseline) {
+    if (!baseline && variant !== "cinnamon") {
       const explained: number[] = [];
       for (let s = 0; s < this.pool.length; s++) if (this.explainedBy[s] >= 0 && Number.isFinite(sc[s])) explained.push(s);
       explained.sort((x, y) => sc[y] - sc[x]);
@@ -560,7 +688,8 @@ export class Session {
         continue;
       }
       // otherwise the simplest of the cluster's three best-scoring unexplained members
-      const top = c.members.filter((m) => baseline || this.explainedBy[m] === -1).sort((a, b) => sc[b] - sc[a]).slice(0, 3);
+      let top = c.members.filter((m) => baseline || variant === "cinnamon" || this.explainedBy[m] === -1).sort((a, b) => sc[b] - sc[a]).slice(0, 3);
+      if (!top.length) top = [c.head];
       top.sort((a, b) => complexity(this.keys[a]) - complexity(this.keys[b]) || sc[b] - sc[a]);
       c.rep = top[0];
     }
