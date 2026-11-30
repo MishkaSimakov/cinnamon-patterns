@@ -101,6 +101,8 @@ async function run(texts: { name: string; text: string }[], modelUrl: string) {
   const tr = performance.now();
   for (let i = 0; i < variants.length; i++) {
     const { id, variant } = variants[i];
+    // engine 0.2 embeds a fingerprint list in the cinnamon report; don't build it twice
+    if (Object.values(reports).some((r) => Array.isArray((r as unknown as Record<string, unknown>)[id]))) continue;
     progress("report", i / variants.length, `Clustering and picking examples (${id} ranking)`, REPORT_MS_PER_MTOKEN * mt + 500);
     reports[id] = buildReport(session, variant as Report["variant"]);
   }

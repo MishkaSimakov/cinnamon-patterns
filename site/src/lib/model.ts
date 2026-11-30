@@ -23,6 +23,10 @@ export interface Pattern {
   key: string | null;
   family: string | null;
   lift: number | null;
+  /** the background count is only bounded, so the lift is a lower bound */
+  liftIsLowerBound: boolean;
+  /** engine 0.2 cinnamon ranking: lift held by most of the books */
+  robustLift: number | null;
   booksWith: number | null;
   nBooks: number | null;
   authorPerMillion: number | null;
@@ -244,13 +248,16 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
       perBook = books.length ? books.map((b) => byId.get(b.id) ?? null) : pb.map((o) => num((o as Obj).ratio));
     }
   }
+  const cin: Obj = isObj(p.cinnamon) ? p.cinnamon : {};
   let family = str(first(p, "family", "fam"));
   if (!family && key && key[1] === ":") family = key[0];
   return {
     rendering,
     key,
     family,
-    lift: num(first(p, "lift", "ratio", "robustLift", "x")),
+    lift: num(first(p, "lift", "ratio", "x")) ?? num(first(cin, "robustLift")),
+    liftIsLowerBound: first(p, "ratioIsLowerBound", "liftIsLowerBound", "lowerBound") === true || first(cin, "backgroundExact") === false,
+    robustLift: num(first(p, "robustLift")) ?? num(first(cin, "robustLift")),
     booksWith,
     nBooks: nBooks ?? nBooksDefault,
     authorPerMillion: num(first(p, "authorPerMillion", "perMillion", "authorPm")),
@@ -282,8 +289,14 @@ function collectRankings(o: Obj): { id: string; list: unknown[] }[] {
   if (isObj(rk)) for (const [k, v] of Object.entries(rk)) push(k, v);
   else if (Array.isArray(rk)) for (const r of rk) if (isObj(r)) push(str(first(r, "id", "name", "variant", "ranking")) ?? "ranking", r);
   const reps = o.reports;
-  if (isObj(reps)) for (const [k, v] of Object.entries(reps)) push(k, v);
-  for (const k of ["cinnamon", "fingerprint", "hybrid"]) if (o[k] !== undefined) push(k, o[k]);
+  if (isObj(reps)) {
+    for (const [k, v] of Object.entries(reps)) {
+      push(isObj(v) ? str(v.variant) ?? k : k, v);
+      // engine 0.2 embeds the fingerprint list in a cinnamon report
+      if (isObj(v)) for (const n of ["cinnamon", "fingerprint", "hybrid"]) if (Array.isArray(v[n])) push(n, v[n]);
+    }
+  }
+  for (const k of ["cinnamon", "fingerprint", "hybrid"]) if (o[k] !== undefined && !(k === "cinnamon" && !patternList(o[k]))) push(k, o[k]);
   if (Array.isArray(o.patterns)) push(str(o.variant) ?? str(o.ranking) ?? "fingerprint", o.patterns);
   out.sort((a, b) => {
     const ia = RANK_ORDER.indexOf(a.id), ib = RANK_ORDER.indexOf(b.id);

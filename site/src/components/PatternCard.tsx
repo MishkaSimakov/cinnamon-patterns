@@ -58,6 +58,20 @@ function BookStrip({ p, r }: { p: Pattern; r: AuthorResult }) {
   );
 }
 
+function liftTitle(p: Pattern): string {
+  const parts: string[] = [];
+  if (p.authorPerMillion !== null && p.backgroundPerMillion !== null) parts.push(`${p.authorPerMillion} per million tokens here vs ${p.backgroundPerMillion} in the background`);
+  else parts.push("rate compared with the background");
+  if (p.liftIsLowerBound) parts.push("the background count is only bounded, so this is a lower bound");
+  if (p.robustLift !== null) parts.push(`robust lift, held by most of the books: ${formatLift(p.robustLift)}`);
+  return parts.join("; ");
+}
+
+const SLOT_LABEL: Record<string, string> = {
+  NOUN: "noun", VERB: "verb", ADJ: "adjective", ADV: "adverb", PRON: "pronoun", NUM: "number", AUX: "auxiliary", DET: "determiner",
+  ADP: "preposition", CCONJ: "conjunction", SCONJ: "conjunction", INTJ: "interjection", PART: "particle", "…": "gap", ___: "slot",
+};
+
 export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: AuthorResult }) {
   const [open, setOpen] = useState(false);
   const examples = spread(p.examples);
@@ -71,8 +85,8 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
       </div>
       <div class="meta">
         {p.lift !== null && (
-          <span class="badge lift" title={p.authorPerMillion !== null && p.backgroundPerMillion !== null ? `${p.authorPerMillion} per million tokens here vs ${p.backgroundPerMillion} in the background` : "rate compared with the background"}>
-            {formatLift(p.lift)}
+          <span class="badge lift" title={liftTitle(p)}>
+            {p.liftIsLowerBound ? "≥" : ""}{formatLift(p.lift)}
           </span>
         )}
         {coverage && <span class={p.booksWith === p.nBooks ? "badge cov full" : "badge cov"}>{coverage}</span>}
@@ -83,7 +97,7 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
         <div class="fillers">
           {p.fillers.map((g) => (
             <div>
-              <span class="flabel">{g.slot ? `${g.slot}:` : "fillers:"}</span>{" "}
+              <span class="flabel">{g.slot ? `${SLOT_LABEL[g.slot] ?? g.slot}:` : "fillers:"}</span>{" "}
               {g.items.slice(0, 12).map((it) => (
                 <span class="filler">{it.text}{it.count !== null && <small> {it.count}</small>}</span>
               ))}

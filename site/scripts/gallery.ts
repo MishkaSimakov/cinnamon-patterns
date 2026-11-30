@@ -57,34 +57,43 @@ for (const b of books) {
 type Obj = Record<string, any>;
 const r2 = (x: number) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : x);
 
+function compactPattern(p: Obj, bookIds: string[]): Obj {
+  const out: Obj = {
+    key: p.key,
+    rendering: p.rendering,
+    family: p.family,
+    lift: r2(p.ratio),
+    booksWith: p.booksWith,
+    nBooks: p.nBooks,
+    authorPerMillion: r2(p.authorPerMillion),
+    backgroundPerMillion: r2(p.backgroundPerMillion),
+    perBookRatio: bookIds.map((id) => {
+      const e = p.perBook.find((x: Obj) => x.book === id);
+      return e ? r2(e.ratio) : null;
+    }),
+    members: p.members.slice(0, 6),
+    examples: p.examples.map((f: Obj) => ({ book: f.book, text: f.text, highlights: f.highlights })),
+  };
+  // engine 0.2 fields
+  if (p.fillers?.length) out.fillers = p.fillers.map((f: Obj) => ({ slot: f.slot, top: f.top.slice(0, 12) }));
+  if (p.cinnamon?.robustLift !== undefined) out.robustLift = r2(p.cinnamon.robustLift);
+  if (p.ratioIsLowerBound || p.cinnamon?.backgroundExact === false) out.liftIsLowerBound = true;
+  return out;
+}
+
 function compactReport(rep: Obj, slug: string): Obj {
   const bookIds: string[] = rep.books.map((b: Obj) => b.name);
+  const rankings: Obj = { [rep.variant === "hybrid" ? "fingerprint" : rep.variant]: rep.patterns.slice(0, TOP).map((p: Obj) => compactPattern(p, bookIds)) };
+  if (Array.isArray(rep.fingerprint) && !rankings.fingerprint) rankings.fingerprint = rep.fingerprint.slice(0, TOP).map((p: Obj) => compactPattern(p, bookIds));
   return {
-    format: "cinnamon-gallery-standin/1",
-    source: "engine v1 report (stand-in until the v2 gallery export)",
+    format: "cinnamon-gallery-compact/1",
+    source: `full engine report (${rep.engine}), compacted by site/scripts/gallery.ts`,
     engine: rep.engine,
     slug,
     name: authors.get(slug),
     books: rep.books.map((b: Obj) => ({ id: b.name, tokens: b.tokens })),
     background: rep.background,
-    rankings: {
-      [rep.variant === "hybrid" ? "fingerprint" : rep.variant]: rep.patterns.slice(0, TOP).map((p: Obj) => ({
-        key: p.key,
-        rendering: p.rendering,
-        family: p.family,
-        lift: r2(p.ratio),
-        booksWith: p.booksWith,
-        nBooks: p.nBooks,
-        authorPerMillion: r2(p.authorPerMillion),
-        backgroundPerMillion: r2(p.backgroundPerMillion),
-        perBookRatio: bookIds.map((id) => {
-          const e = p.perBook.find((x: Obj) => x.book === id);
-          return e ? r2(e.ratio) : null;
-        }),
-        members: p.members.slice(0, 6),
-        examples: p.examples.map((f: Obj) => ({ book: f.book, text: f.text, highlights: f.highlights })),
-      })),
-    },
+    rankings,
     absent: rep.unattested.map((u: Obj) => ({ word: u.word, count: u.count, booksWith: u.booksWith })),
   };
 }
@@ -101,7 +110,7 @@ for (const file of readdirSync(from).filter((f) => f.endsWith(".json")).sort()) 
   const raw = JSON.parse(readFileSync(join(from, file), "utf8"));
   const isFullReport = Array.isArray(raw.patterns) && raw.timingsMs && raw.patterns[0]?.perBook;
   const data = isFullReport ? compactReport(raw, slug) : raw;
-  if (isFullReport) source = "v1-standin";
+  if (isFullReport) source = `compacted ${raw.engine}`;
   const norm = normalizeResult(data, { slug, name: authors.get(slug), titles });
   if (!norm.rankings.length) throw new Error(`${file}: no pattern lists recognised`);
   const json = JSON.stringify(data);
