@@ -182,7 +182,8 @@ export function PatternCard({ p, rank, r, href }: { p: Pattern; rank: number; r:
   const group = isGroup(p.family);
   const headForms = familyForms(p.rendering);
   const groupForms = group ? [...new Set([...headForms, ...(open ? variantForms(p) : [])])] : [];
-  const variants = p.fillers.find((g) => g.slot === "variant");
+  // with a pattern page, a habit's variants live there; the card keeps the badge row and fragments
+  const variants = href ? undefined : p.fillers.find((g) => g.slot === "variant");
   const moreForms = group ? variantForms(p).some((f) => !headForms.includes(f)) : (variants?.items.length ?? 0) > 6;
   const lift = shownLift(p);
   return (
