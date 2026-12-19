@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { PatternHead } from "../components/PatternCard.tsx";
 import { type GalleryCard, type GalleryIndex, loadIndex } from "../lib/gallery.ts";
-import { formatLift } from "../lib/model.ts";
+import { formatLift, legacyTags } from "../lib/model.ts";
 import { BACKGROUNDS } from "../lib/backgrounds.ts";
 
 function Cards({ authors }: { authors: GalleryCard[] }) {
@@ -13,12 +13,15 @@ function Cards({ authors }: { authors: GalleryCard[] }) {
             <span class="cname">{a.name}</span>
             <span class="cbooks">{a.label ?? `${a.nBooks} books`}</span>
             <ul class="cprev">
-              {a.preview.map((p) => (
-                <li>
-                  <PatternHead rendering={p.rendering} family={p.family} maxForms={1} />
-                  {p.rare ? <span class="badge lift rare">almost absent</span> : p.lift !== null && <span class="badge lift">{p.lowerBound ? "≥" : ""}{formatLift(p.lift)}</span>}
-                </li>
-              ))}
+              {a.preview.map((p) => {
+                const h = legacyTags(p.rendering, p.family ?? null);
+                return (
+                  <li>
+                    <PatternHead rendering={h.rendering} family={h.family} maxForms={1} />
+                    {p.rare ? <span class="badge lift rare">almost absent</span> : p.lift !== null && <span class="badge lift">{formatLift(p.lift)}</span>}
+                  </li>
+                );
+              })}
             </ul>
             {a.note && <span class="cnote">Small corpus: less reliable.</span>}
           </a>
@@ -72,7 +75,7 @@ export function Gallery({ era = "classic" }: { era?: "classic" | "mid" }) {
       <section class="gallery">
         <h2>{index ? classic.length : 22} classic authors</h2>
         <p class="note">
-          Each list compares all of the author's books in the corpus with 162 Project Gutenberg books by other authors. <span class="key"><span class="badge lift">×12</span> = in a typical book of the author, 12 times as often as in the background</span>, <span class="key"><span class="badge cov full">in 7/7 books</span> = found in every book</span>.
+          Each list compares all of the author's books in the corpus with 162 Project Gutenberg books by other authors. <span class="key"><span class="badge lift">×12</span> = in a typical book of the author, 12 times as often as in the background</span>.
         </p>
         {err && <p class="error">Could not load the gallery: {err}</p>}
         {!index && !err && <p class="note">Loading…</p>}

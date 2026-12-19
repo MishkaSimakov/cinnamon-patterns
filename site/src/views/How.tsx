@@ -55,11 +55,10 @@ export function How() {
       <h2>Dialogue and dialect</h2>
       <p>
         Every pattern carries the share of its matches that fall inside quoted dialogue, shown as “mostly in dialogue” or
-        “narration” when it is clear-cut. Two kinds of habit are collected into a single entry. A <em>character voice / dialect</em>{" "}
-        entry gathers elided and eye-dialect spellings (<em>'tis, knowed</em> in Hardy; <em>thet, hoss, goin'</em> in Zane Grey) that
-        would otherwise fill the list one spelling at a time. A <em>dialogue tags</em> entry gathers an author's inverted speech
-        tags: Baum's <em>“…,” declared the</em> and <em>“…?” asked the</em> are one habit, not eleven. The individual
-        forms are listed under the entry as variants with their counts.
+        “narration” when it is clear-cut. A <em>character voice / dialect</em> entry gathers elided and eye-dialect spellings
+        (<em>'tis, knowed</em> in Hardy; <em>thet, hoss, goin'</em> in Zane Grey) that would otherwise fill the list one spelling at
+        a time; the other forms are shown next to the first one. Dialogue tags such as Baum's <em>“…,” declared the</em> are
+        ordinary habits, and “…” stands for the words spoken.
       </p>
 
       <h2>Pattern families</h2>
@@ -75,10 +74,9 @@ export function How() {
       </table>
       <p>
         Overlapping patterns are grouped under their most general distinctive part: Doyle's <em>upon</em> also covers
-        <em> of <abbr class="chip chip-tag">noun</abbr> upon</em>, which is listed under it as “also covers”. In the cinnamon ranking a pattern is also grown by neighbouring words as
+        <em> of <abbr class="chip chip-tag">noun</abbr> upon</em>, which is not listed again. In the cinnamon ranking a pattern is also grown by neighbouring words as
         long as it stays in enough books and its score does not drop, so <em>him … as though</em> surfaces as <em>him, as though he
-        were</em>; the words that fill its word-class slots are listed with it. When a grown pattern is longer than anything the
-        background model counts, its background count is only bounded, and its lift is shown as a lower bound (≥).
+        were</em>; the words that fill its word-class slots are listed with it.
       </p>
 
       <h2>Two rankings</h2>
@@ -88,8 +86,8 @@ export function How() {
         must occur in at least three quarters of the books and about 3 times per 100,000 words, it is penalised when its rate
         differs a lot between the books or clumps in scenes, and only patterns with a clear lift are shown. Single function words
         lose naturally. The ×N on each pattern is the <em>typical</em> lift: in the author's median book, how many times as often
-        it occurs as in the background. Conrad's <em>immobility</em> is ×144 by that measure; the cautious ranking value (×5.7) and
-        the lift pooled over all books are in the badge's tooltip.
+        it occurs as in the background. Conrad's <em>immobility</em> is ×144 by that measure. The badge's tooltip shows the same
+        number book by book, against a line for how often other writers use the pattern.
       </p>
       <p>
         <strong>Fingerprint</strong> is the list an attribution attack relies on: frequent patterns ranked by how well they

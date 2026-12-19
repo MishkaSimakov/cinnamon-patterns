@@ -36,13 +36,15 @@ export interface Pattern {
   bgRare: boolean;
   /** engine 0.6: below the display floors, shown to fill a short list */
   weak: boolean;
-  /** engine 0.4: habit | dialect | tags | orthography */
+  /** engine 0.4: habit | dialect | orthography ("tags" until 0.6 is read as a habit) */
   kind: string | null;
   booksWith: number | null;
   nBooks: number | null;
   authorPerMillion: number | null;
   backgroundPerMillion: number | null;
   perBook: (number | null)[] | null; // rate ratio per book, aligned with AuthorResult.books
+  /** occurrences per book, aligned with AuthorResult.books, when the data has them */
+  perBookCount: (number | null)[] | null;
   fillers: FillerGroup[];
   members: string[];
   examples: Fragment[];
@@ -82,6 +84,10 @@ export interface AuthorResult {
   absent: AbsentWord[];
   engine: string | null;
   source: string | null;
+  /** the background era compared with: classic (default) or mid */
+  era: string | null;
+  /** licensed texts: results only, the books are not distributed */
+  licensed: boolean;
 }
 
 export type TitleMap = Record<string, { title: string; year?: string; series?: string }>;
@@ -137,6 +143,43 @@ export function titleFromSlug(slug: string): string {
     .join(" ");
 }
 
+const ARCHIVE_TAIL = /[\s_-]*[([]?\s*(?:z-lib(?:\.org)?|z-library|anna[’']?s archive|libgen(?:\.[a-z]+)?)\s*[)\]]?\s*$/i;
+
+/**
+ * Display title of an uploaded file or a book id: the extension and download-site tails cut
+ * ("Hyperion -- Simmons, Dan -- Hyperion 1, 0 -- <hash> -- Anna's Archive.txt" → "Hyperion"),
+ * slug-like names prettified ("the-master-of-ballantrae" → "The Master of Ballantrae").
+ */
+export function cleanTitle(name: string): string {
+  let s = name.slice(Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\")) + 1);
+  for (let i = 0; i < 2; i++) s = s.replace(/\.(?:txt|text|md|epub|fb2|html?|rtf)$/i, "");
+  const cut = s.indexOf(" -- ");
+  if (cut > 0) s = s.slice(0, cut);
+  s = s.replace(ARCHIVE_TAIL, "").replace(/\s+/g, " ").trim();
+  if (!s) return name;
+  if (/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(s)) return titleFromSlug(s);
+  return s;
+}
+
+/** Surname for running text: "Robert Louis Stevenson" → "Stevenson". */
+export function surname(name: string): string {
+  const w = name.trim().split(/\s+/);
+  const last = w[w.length - 1] ?? name;
+  return w.length > 2 && /^(?:le|la|de|du|van|von|der)$/i.test(w[w.length - 2]) ? `${w[w.length - 2]} ${last}` : last;
+}
+
+/**
+ * Engine ≤ 0.6 collected inverted dialogue tags into one family entry ("dialogue tags: a · b",
+ * family T, kind "tags"). The family is gone: such an entry reads as an ordinary habit, its first
+ * form as the rendering.
+ */
+export function legacyTags(rendering: string, family: string | null): { rendering: string; family: string | null } {
+  const m = /^dialogue tags:\s*(.*)$/.exec(rendering);
+  if (!m && family !== "T") return { rendering, family };
+  const head = (m ? m[1] : rendering).split(" · ")[0].trim();
+  return { rendering: head, family: /\b[A-Z]{2,}\b/.test(head) ? "A" : "L" };
+}
+
 function normBooks(raw: unknown, titles: TitleMap, slug: string): BookInfo[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((b): BookInfo => {
@@ -155,7 +198,7 @@ function normBooks(raw: unknown, titles: TitleMap, slug: string): BookInfo[] {
 function bookInfo(id: string, tokens: number | null, titles: TitleMap, slug: string): BookInfo {
   // gallery v1 export drops the "<author>/" prefix of book ids
   const t = titles[id] ?? (slug && !id.includes("/") ? titles[`${slug}/${id}`] : undefined);
-  return { id, title: t?.title ?? titleFromSlug(id), year: t?.year || null, series: t?.series || null, tokens };
+  return { id, title: t?.title ?? cleanTitle(id), year: t?.year || null, series: t?.series || null, tokens };
 }
 
 function normFragment(f: unknown, books: BookInfo[]): Fragment | null {
@@ -267,6 +310,7 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
     ? membersRaw.map((m) => (typeof m === "string" ? m : isObj(m) ? str(first(m, "rendering", "key", "text")) : null)).filter((m): m is string => !!m)
     : [];
   let perBook: (number | null)[] | null = null;
+  let perBookCount: (number | null)[] | null = null;
   const pb = first(p, "perBookRatio", "perBook", "bookRatios");
   if (Array.isArray(pb) && pb.length) {
     if (pb.every((v) => typeof v === "number" || v === null)) perBook = pb as (number | null)[];
@@ -274,20 +318,26 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
       // engine Report: [{book, count, perMillion, ratio}] in book order
       const byId = new Map(pb.map((o) => [str((o as Obj).book), num((o as Obj).ratio)]));
       perBook = books.length ? books.map((b) => byId.get(b.id) ?? null) : pb.map((o) => num((o as Obj).ratio));
+      const cnt = new Map(pb.map((o) => [str((o as Obj).book), num((o as Obj).count)]));
+      perBookCount = books.length ? books.map((b) => cnt.get(b.id) ?? null) : pb.map((o) => num((o as Obj).count));
     } else if (pb.every((t) => Array.isArray(t) && t.length >= 3)) {
       // gallery export: [book, count, perMillion]; ratio = perMillion / background per million
       const bg = num(first(p, "backgroundPerMillion", "bgPerMillion"));
       const byId = new Map((pb as unknown[][]).map((t) => [String(t[0]), bg ? (num(t[2]) ?? 0) / bg : null]));
       perBook = books.length ? books.map((b) => byId.get(b.id) ?? null) : [...byId.values()];
+      const cnt = new Map((pb as unknown[][]).map((t) => [String(t[0]), num(t[1])]));
+      perBookCount = books.length ? books.map((b) => cnt.get(b.id) ?? null) : [...cnt.values()];
     }
   }
   const cin: Obj = isObj(p.cinnamon) ? p.cinnamon : {};
   let family = str(first(p, "family", "fam"));
   if (!family && key && key[1] === ":") family = key[0];
+  const legacy = legacyTags(rendering, family);
+  const kind = str(first(p, "kind"));
   return {
-    rendering,
+    rendering: legacy.rendering,
     key,
-    family,
+    family: legacy.family,
     lift: num(first(p, "lift", "ratio", "x")) ?? num(first(cin, "robustLift")),
     liftIsLowerBound: first(p, "ratioIsLowerBound", "liftIsLowerBound", "lowerBound") === true || first(cin, "backgroundExact") === false,
     robustLift: num(first(p, "robustLift")) ?? num(first(cin, "robustLift")),
@@ -296,12 +346,13 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
     bgHits: num(first(p, "bgHits")),
     bgRare: first(p, "bgRare") === true,
     weak: first(p, "weak") === true,
-    kind: str(first(p, "kind")),
+    kind: kind === "tags" ? "habit" : kind,
     booksWith,
     nBooks: nBooks ?? nBooksDefault,
     authorPerMillion: num(first(p, "authorPerMillion", "perMillion", "authorPm")),
     backgroundPerMillion: num(first(p, "backgroundPerMillion", "bgPerMillion", "backgroundPm")),
     perBook,
+    perBookCount,
     fillers: normFillers(first(p, "fillers", "slotFillers", "slots")),
     members,
     examples,
@@ -398,12 +449,14 @@ export function normalizeResult(raw: unknown, opts: { slug?: string; name?: stri
     absent,
     engine: str(raw.engine),
     source: str(first(raw, "source", "format")),
+    era: str(raw.era),
+    licensed: raw.licensed === true,
   };
 }
 
 /** Title for a book id, falling back to a prettified slug. */
 export function bookTitle(r: AuthorResult, id: string): string {
-  return r.books.find((b) => b.id === id)?.title ?? titleFromSlug(id);
+  return r.books.find((b) => b.id === id)?.title ?? cleanTitle(id);
 }
 
 export function formatLift(x: number | null): string {

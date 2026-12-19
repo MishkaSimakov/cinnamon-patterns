@@ -18,6 +18,8 @@ export interface GalleryCard {
   note?: string;
   /** Background and gallery section: classic (default) or mid (1925–1965). */
   era?: "classic" | "mid";
+  /** Licensed texts: results only, the books are not distributed. */
+  licensed?: boolean;
 }
 
 export interface GalleryIndex {
@@ -44,6 +46,9 @@ export const loadTitles = () => getJson<TitleMap>("gallery/books.json").catch(()
 export async function loadAuthor(slug: string): Promise<AuthorResult> {
   if (!/^[a-z0-9-]+$/.test(slug)) throw new Error("unknown author");
   const [raw, titles, index] = await Promise.all([getJson<unknown>(`gallery/${slug}.json`), loadTitles(), loadIndex().catch(() => null)]);
-  const name = index?.authors.find((a) => a.slug === slug)?.name;
-  return normalizeResult(raw, { slug, name, titles });
+  const card = index?.authors.find((a) => a.slug === slug);
+  const r = normalizeResult(raw, { slug, name: card?.name, titles });
+  r.era = card?.era ?? r.era ?? "classic";
+  r.licensed = r.licensed || card?.licensed === true;
+  return r;
 }
