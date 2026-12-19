@@ -9,9 +9,9 @@ function Cards({ authors }: { authors: GalleryCard[] }) {
     <ul class="cards">
       {authors.map((a) => (
         <li>
-          <a class={a.extra ? "card extra" : "card"} href={`#/author/${a.slug}`}>
+          <a class="card" href={`#/author/${a.slug}`}>
             <span class="cname">{a.name}</span>
-            <span class="cbooks">{a.label ?? `${a.nBooks} books`}</span>
+            <span class="cbooks">{a.nBooks} books</span>
             <ul class="cprev">
               {a.preview.map((p) => {
                 const h = legacyTags(p.rendering, p.family ?? null);
@@ -23,7 +23,6 @@ function Cards({ authors }: { authors: GalleryCard[] }) {
                 );
               })}
             </ul>
-            {a.note && <span class="cnote">Small corpus: less reliable.</span>}
           </a>
         </li>
       ))}
@@ -37,8 +36,7 @@ export function Gallery({ era = "classic" }: { era?: "classic" | "mid" }) {
   useEffect(() => {
     loadIndex().then(setIndex, (e) => setErr(String(e)));
   }, []);
-  const classic = index?.authors.filter((a) => !a.extra && (a.era ?? "classic") === "classic") ?? [];
-  const extra = index?.authors.filter((a) => a.extra && (a.era ?? "classic") === "classic") ?? [];
+  const classic = index?.authors.filter((a) => (a.era ?? "classic") === "classic") ?? [];
   const mid = index?.authors.filter((a) => a.era === "mid") ?? [];
   return (
     <>
@@ -57,13 +55,13 @@ export function Gallery({ era = "classic" }: { era?: "classic" | "mid" }) {
       </section>
       <nav class="seg eras" role="tablist" aria-label="Era">
         <a role="tab" href="#/" class={era === "classic" ? "on" : ""} aria-selected={era === "classic"}>Classic (1810s–1930s books)</a>
-        <a role="tab" href="#/mid" class={era === "mid" ? "on" : ""} aria-selected={era === "mid"}>Mid-century (1925–1965 magazine fiction)</a>
+        <a role="tab" href="#/mid" class={era === "mid" ? "on" : ""} aria-selected={era === "mid"}>Mid-century and later</a>
       </nav>
       {era === "mid" ? (
         <section class="gallery">
-          <h2>{index ? mid.length : 10} mid-century authors</h2>
+          <h2>{index ? mid.length : 11} authors compared with mid-century fiction</h2>
           <p class="note">
-            Each list compares the author's stories and novels in the corpus with {BACKGROUNDS[1].about}. Most of these texts are magazine
+            Each list compares the author's stories and novels with {BACKGROUNDS[1].about}. Most of these texts are magazine
             stories of 3–15 thousand words, so short texts are pooled into units of about 17,000 words before the "in every book" test.{" "}
             <span class="key"><span class="badge lift">×12</span> = in a typical text of the author, 12 times as often as in mid-century fiction</span>.
           </p>
@@ -81,16 +79,6 @@ export function Gallery({ era = "classic" }: { era?: "classic" | "mid" }) {
         {!index && !err && <p class="note">Loading…</p>}
         {index && <Cards authors={classic} />}
       </section>
-      {extra.length > 0 && (
-        <section class="gallery">
-          <h2>Also in the gallery</h2>
-          <p class="note">
-            Authors outside the corpus, mined the same way against the same background, with whatever of theirs is in the public domain.
-            They took no part in building or testing the method.
-          </p>
-          <Cards authors={extra} />
-        </section>
-      )}
       </>)}
     </>
   );

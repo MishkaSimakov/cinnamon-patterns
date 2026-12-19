@@ -86,8 +86,6 @@ export interface AuthorResult {
   source: string | null;
   /** the background era compared with: classic (default) or mid */
   era: string | null;
-  /** licensed texts: results only, the books are not distributed */
-  licensed: boolean;
 }
 
 export type TitleMap = Record<string, { title: string; year?: string; series?: string }>;
@@ -450,7 +448,6 @@ export function normalizeResult(raw: unknown, opts: { slug?: string; name?: stri
     engine: str(raw.engine),
     source: str(first(raw, "source", "format")),
     era: str(raw.era),
-    licensed: raw.licensed === true,
   };
 }
 

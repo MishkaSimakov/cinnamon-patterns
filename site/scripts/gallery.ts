@@ -1,16 +1,20 @@
 // Build the site's gallery folder (site/public/gallery) from per-author engine output.
 //
 //   node site/scripts/gallery.ts --from <dir>[,<dir>...] [--out site/public/gallery] [--books corpus/books.csv]
-//       [--extras corpus/extras.csv] [--mid-books corpus/mid_books.csv] [--top 40]
+//       [--extras corpus/extras.csv] [--mid-books corpus/mid_books.csv] [--licensed corpus/licensed.csv] [--top 40]
 //
 // Authors of corpus/mid_books.csv (role "target") get `era: "mid"` on their cards: the site shows
-// them in the mid-century section (compared with background-mid). An extra author who is also a
-// mid-century target (Frank Herbert) is shown there, with the extras' label and note.
+// them in the mid-century section (compared with background-mid).
+//
+// corpus/licensed.csv lists the books of authors whose texts are licensed, not public (titles
+// only; the texts never enter the repository). An author listed there is compared with the
+// background its `background` column names (mid: the mid-century section) and may mix licensed and
+// public-domain books (`source`). The published fragments of such an author are cut down to
+// MAX_FRAGMENTS per pattern, each FRAGMENT_WORDS words around the match.
 //
 // Each <dir> holds `<author_slug>.json` files for the target authors of corpus/books.csv or the
 // extra gallery authors of corpus/extras.csv (role "extra": shown on the site, not part of
-// training or eval; their cards carry `extra`, `label` and `note` from the CSV's
-// `gallery_label` / `gallery_note`, first non-empty row per author). The files are either
+// training or eval) or corpus/licensed.csv. The files are either
 //  - full engine Reports (v1 `reports/`): compacted into a stand-in gallery file, or
 //  - compact gallery files (engine v2 `gallery/`): copied as they are (minified).
 // Every file is checked with the site's normaliser, then `index.json` (cards) and `books.json`
@@ -24,13 +28,14 @@ for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i].replac
 const here = new URL(".", import.meta.url).pathname;
 const from = args.get("from");
 if (!from) {
-  console.error("usage: node site/scripts/gallery.ts --from <dir>[,<dir>...] [--out dir] [--books corpus/books.csv] [--extras corpus/extras.csv] [--top 40]");
+  console.error("usage: node site/scripts/gallery.ts --from <dir>[,<dir>...] [--out dir] [--books corpus/books.csv] [--extras corpus/extras.csv] [--mid-books corpus/mid_books.csv] [--licensed corpus/licensed.csv] [--top 40]");
   process.exit(2);
 }
 const out = resolve(args.get("out") ?? join(here, "../public/gallery"));
 const booksCsv = resolve(args.get("books") ?? join(here, "../../corpus/books.csv"));
 const extrasCsv = resolve(args.get("extras") ?? join(here, "../../corpus/extras.csv"));
 const midCsv = resolve(args.get("mid-books") ?? join(here, "../../corpus/mid_books.csv"));
+const licensedCsv = resolve(args.get("licensed") ?? join(here, "../../corpus/licensed.csv"));
 const TOP = +(args.get("top") ?? 40);
 
 // ---- corpus metadata --------------------------------------------------------------------------
@@ -57,16 +62,16 @@ function parseCsv(text: string): Record<string, string>[] {
 
 const extras = existsSync(extrasCsv) ? parseCsv(readFileSync(extrasCsv, "utf8")).filter((r) => r.role === "extra") : [];
 const midBooks = existsSync(midCsv) ? parseCsv(readFileSync(midCsv, "utf8")).filter((r) => r.role === "target") : [];
-const midAuthors = new Set(midBooks.map((b) => b.author_slug));
-const books = [...parseCsv(readFileSync(booksCsv, "utf8")).filter((r) => r.role === "target"), ...extras.filter((b) => !midAuthors.has(b.author_slug)), ...midBooks];
+const licensedBooks = existsSync(licensedCsv) ? parseCsv(readFileSync(licensedCsv, "utf8")) : [];
+const licensedAuthors = new Set(licensedBooks.filter((b) => b.source === "licensed").map((b) => b.author_slug));
+const midAuthors = new Set([...midBooks, ...licensedBooks.filter((b) => b.background === "mid")].map((b) => b.author_slug));
+const books = [
+  ...parseCsv(readFileSync(booksCsv, "utf8")).filter((r) => r.role === "target"),
+  ...extras.filter((b) => !midAuthors.has(b.author_slug)),
+  ...midBooks.filter((b) => !licensedBooks.some((l) => l.author_slug === b.author_slug)),
+  ...licensedBooks,
+];
 const authors = new Map<string, string>();
-const extraInfo = new Map<string, { label?: string; note?: string }>();
-for (const b of extras) {
-  const e = extraInfo.get(b.author_slug) ?? {};
-  e.label ||= b.gallery_label || undefined;
-  e.note ||= b.gallery_note || undefined;
-  extraInfo.set(b.author_slug, e);
-}
 const titles: TitleMap = {};
 for (const b of books) {
   authors.set(b.author_slug, b.author);
@@ -119,6 +124,50 @@ function compactReport(rep: Obj, slug: string): Obj {
   };
 }
 
+// ---- fragments of licensed texts ------------------------------------------------------------
+export const MAX_FRAGMENTS = 3, FRAGMENT_WORDS = 20;
+
+/**
+ * A fragment cut to `words` words around its first highlight (the whole highlight when it is
+ * longer), "…" marking each cut; highlights are moved to the new offsets, those outside dropped.
+ */
+export function trimFragment(e: { text: string; highlights?: [number, number][] }, words = FRAGMENT_WORDS) {
+  const spans = [...e.text.matchAll(/\S+/g)].map((m) => [m.index!, m.index! + m[0].length]);
+  if (spans.length <= words) return e;
+  const [h0, h1] = e.highlights?.[0] ?? [0, 0];
+  let a = spans.findIndex(([, end]) => end > h0), b = spans.findIndex(([start]) => start >= h1);
+  if (a < 0) a = 0;
+  if (b < 0) b = spans.length;
+  const extra = Math.max(0, words - (b - a));
+  a = Math.max(0, a - Math.floor(extra / 2));
+  b = Math.min(spans.length, Math.max(b, a + Math.max(words, b - a)));
+  a = Math.max(0, Math.min(a, b - words));
+  const from = spans[a][0], to = spans[b - 1][1];
+  const pre = a > 0 ? "… " : "", post = b < spans.length ? " …" : "";
+  const shift = pre.length - from;
+  const highlights = (e.highlights ?? [])
+    .filter(([s, t]) => s < to && t > from)
+    .map(([s, t]) => [Math.max(s, from) + shift, Math.min(t, to) + shift] as [number, number]);
+  return { ...e, text: pre + e.text.slice(from, to) + post, highlights };
+}
+
+/** At most MAX_FRAGMENTS fragments per pattern, from different books first, each trimmed. */
+export function limitFragments(data: Obj): Obj {
+  const pick = (ex: Obj[]) => {
+    const seen = new Set<string>(), first: Obj[] = [], rest: Obj[] = [];
+    for (const e of ex) {
+      (seen.has(e.book) ? rest : first).push(e);
+      seen.add(e.book);
+    }
+    return [...first, ...rest].slice(0, MAX_FRAGMENTS).map((e) => trimFragment(e as { text: string; highlights?: [number, number][] }));
+  };
+  const fix = (list: unknown) => (Array.isArray(list) ? list.map((p: Obj) => (Array.isArray(p.examples) ? { ...p, examples: pick(p.examples) } : p)) : list);
+  const out: Obj = { ...data };
+  for (const k of ["cinnamon", "fingerprint", "subject", "patterns"]) if (k in out) out[k] = fix(out[k]);
+  if (out.rankings) out.rankings = Object.fromEntries(Object.entries(out.rankings).map(([k, v]) => [k, fix(v)]));
+  return out;
+}
+
 // ---- main ------------------------------------------------------------------------------------
 mkdirSync(out, { recursive: true });
 const index: Obj[] = [];
@@ -132,7 +181,7 @@ for (const { dir, file } of inputs) {
   if (seen.has(slug)) throw new Error(`${file}: given in more than one --from dir`);
   const raw = JSON.parse(readFileSync(join(dir, file), "utf8"));
   const isFullReport = Array.isArray(raw.patterns) && raw.timingsMs && raw.patterns[0]?.perBook;
-  const data = isFullReport ? compactReport(raw, slug) : raw;
+  const data = licensedAuthors.has(slug) ? limitFragments(isFullReport ? compactReport(raw, slug) : raw) : isFullReport ? compactReport(raw, slug) : raw;
   if (isFullReport) source = `compacted ${raw.engine}`;
   const norm = normalizeResult(data, { slug, name: authors.get(slug), titles });
   if (!norm.rankings.length) throw new Error(`${file}: no pattern lists recognised`);
@@ -147,10 +196,9 @@ for (const { dir, file } of inputs) {
     tokens: norm.books.reduce((a, b) => a + (b.tokens ?? 0), 0) || null,
     rankings: norm.rankings.map((r) => r.id),
     preview: previewPatterns(norm).map((p) => ({ rendering: p.rendering, family: p.family, lift: p.typicalLift ?? p.robustLift ?? p.lift, lowerBound: p.liftIsLowerBound, rare: p.bgRare, booksWith: p.booksWith, nBooks: p.nBooks })),
-    ...(extraInfo.has(slug) ? { ...(midAuthors.has(slug) ? {} : { extra: true }), ...extraInfo.get(slug) } : {}),
     ...(midAuthors.has(slug) ? { era: "mid" } : {}),
   });
-  console.log(`${slug}${midAuthors.has(slug) ? " (mid)" : extraInfo.has(slug) ? " (extra)" : ""}: ${norm.rankings.map((r) => `${r.id} ${r.patterns.length}`).join(", ")}, subject ${norm.subject.length}, ${(json.length / 1024).toFixed(0)} KB`);
+  console.log(`${slug}${midAuthors.has(slug) ? " (mid)" : ""}${licensedAuthors.has(slug) ? " (licensed: fragments trimmed)" : ""}: ${norm.rankings.map((r) => `${r.id} ${r.patterns.length}`).join(", ")}, subject ${norm.subject.length}, ${(json.length / 1024).toFixed(0)} KB`);
 }
 for (const f of readdirSync(out)) {
   const slug = f.replace(/\.json$/, "");

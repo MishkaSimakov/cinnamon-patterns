@@ -32,7 +32,8 @@ export function How() {
         plaza, hordes, warriors, silks</em>. That is the vocabulary of one series, and it does not carry over to the rest of his
         books. The book-robust fingerprint ranking on the same novels returns <em>upon, evidenced, trappings, toward, other
         than</em>, and these carry over to his other books. The same happens with Baum's Oz, Doyle's Holmes, Trollope's Barsetshire
-        and Lovecraft's Cthulhu stories.
+        and Lovecraft's Cthulhu stories. Frank Herbert's list, with Dune, Dune Messiah and part of Children of Dune among his 14 texts, has no <em>Fremen</em>,
+        <em>spice</em> or <em>Arrakis</em>.
       </p>
       <p>
         The cinnamon ranking leans more on rare words, so it also needs a topic guard: words that clump in some scenes and are absent
@@ -123,7 +124,7 @@ export function How() {
         light up with <em>someone</em>, <em>onto</em>, <em>around</em> and <em>we've</em>: that is mid-century English, not Herbert. So there is a
         second background, 526 magazine stories and novels from 1925–1965 by 312 other authors, where about two-thirds of the
         texts but a third of the words are science fiction (17.7 million tokens, 7.2 MB). Against it those era words drop out and his own habits stay (short tags like <em>“…,” said Goré.</em>,
-        sentences opening with <em>Presently,</em>). The gallery has a mid-century section of ten authors compared with it, and the
+        sentences opening with <em>Presently,</em>). The gallery's second section is compared with it, and the
         analyzer lets you pick either: choose the one closest to your texts' era. Neither is contemporary English; for books
         written today the mid-century one is closer but still imperfect. Most mid-century texts are short stories, so texts under
         about 17,000 words are pooled into units of that size before the “in every book” test. Mined on one series and tested

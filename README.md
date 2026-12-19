@@ -17,8 +17,8 @@ and essays for the classic authors, 526 magazine stories for the mid-century one
 for the general English of the period; it is not all of English.
 
 - **Gallery:** lists with example fragments for 22 classic authors
-  (https://mishkasimakov.github.io/cinnamon-patterns/) and 10 mid-century ones, from Philip K. Dick
-  to Robert E. Howard (https://mishkasimakov.github.io/cinnamon-patterns/#/mid).
+  (https://mishkasimakov.github.io/cinnamon-patterns/) and 11 compared with mid-century fiction,
+  from Robert E. Howard to Dan Simmons (https://mishkasimakov.github.io/cinnamon-patterns/#/mid).
 - **Analyse your own books** in the browser, against either background. Nothing is uploaded:
   https://mishkasimakov.github.io/cinnamon-patterns/#/analyze
 - **Details:** [docs/algorithm.md](docs/algorithm.md) (method, formulas, evaluation) and
@@ -37,7 +37,9 @@ fragments from the books, so you can see what repeats.
 
 **The Fremen case.** "Fremen" is very frequent in Frank Herbert, but only because of the Dune
 books. A word that is frequent because of one book or one series is that book's vocabulary, not the
-author's habit, and it should not count. A plain frequency ratio fails here: mined on the Barsoom
+author's habit, and it should not count. Herbert's gallery list, with Dune, Dune Messiah and part
+of Children of Dune among his 14 texts, has no *Fremen*, *spice* or *Arrakis*. A plain frequency
+ratio fails here: mined on the Barsoom
 books alone, its top ten for Burroughs is the series (*tars, sword, pits, red men, plaza, hordes,
 warriors…*).
 
@@ -108,8 +110,8 @@ lists are dominated by *be*, *that* and *to*, so the site shows it as a toggle.
 Pick the background of the author's era. Against the wrong one, the list fills with era vocabulary.
 Frank Herbert's five public-domain stories against the classic background show *we've* (first, ×12),
 *onto*, *someone*, *they'd* and *around the*. Against the mid-century background all but a weak
-*we've* disappear, and what stays is his: the dialogue tags, sentence-initial *Presently,* (×71)
-and *he glanced at* (×15).
+*we've* disappear, and what stays is his: sentence-initial *Presently,* (×71) and *he glanced at*
+(×15).
 
 **Contemporary texts have no matching background yet.** There is no cleanly licensed source of
 recent fiction with author structure. Modern prose analysed against the mid-century background will
@@ -238,15 +240,16 @@ texts.
 | Philip K. Dick | *murmured.* (a sentence ending on it) | ×18 | 10/11 | "It looks real," he murmured. (*The Defenders*) |
 | Philip K. Dick | *There was silence.* | ≥×90 | 10/11 | "There was silence." (*Second Variety*) |
 | E. E. "Doc" Smith | *instantaneously* | ×53 | 17/18 | "The projection vanished instantaneously" (*The Skylark of Valeron*) |
-| Frank Herbert | sentence-initial *Presently,* | ×71 | 5/5 | "Presently, the door opened." (*Try to Remember!*) |
+| Frank Herbert | sentence-initial *Presently,* | ×31 | 13/14 | "Presently, the door opened." (*Try to Remember!*) |
 
 ¹ Howard's 33 texts are mostly short stories. For the coverage test they are pooled into units of
 about 20,000 tokens, and *bestial* is present in at least 75 % of the units; the column counts
 texts.
 
 Howard's list has no Conan vocabulary, although 11 of his 33 texts are Conan stories: *the black*
-(pulp-era racial description, shown as found), *bestial*, *grim*, *slew · slay*, *writhing*. Herbert's *Presently,* is ×40 against the classic
-background and ×71 against his own era: it is his, not his period's.
+(pulp-era racial description, shown as found), *bestial*, *grim*, *slew · slay*, *writhing*. In
+Herbert's five public-domain stories *Presently,* is ×40 against the classic background and ×71
+against his own era: it is his, not his period's.
 
 Typical lifts are not comparable across authors: they depend on book length and on the background.
 They are measured against a corpus of Gutenberg fiction of one era, not against all of English.
@@ -331,8 +334,8 @@ is split from the habits. It is not a new attribution method: Zeta remains as go
 |---|---|
 | `engine/` | TypeScript engine: browser-safe core (`src/core`), Node CLI (`src/cli`), WordNet class builder (`scripts/build-lexclass.py`) |
 | `site/` | static Vite + Preact site; imports `engine/src/core` directly |
-| `site/public/gallery/` | precomputed gallery for the 32 authors |
-| `corpus/` | book lists, target authors and train/test splits: classic (`books.csv`, `split.csv`), mid-century (`mid_*.csv`), extras |
+| `site/public/gallery/` | precomputed gallery |
+| `corpus/` | book lists, target authors and train/test splits: classic (`books.csv`, `split.csv`), mid-century (`mid_*.csv`), extras, titles of licensed books (`licensed.csv`) |
 | `cinnamon/` | Python: Gutenberg download and cleaning, neural branch (`cinnamon/neural`) |
 | `scripts/` | corpus building and fetching, splits, Kaggle staging and run helpers |
 | `kaggle/` | Kaggle kernels: `engine` (CPU runs, configs `v1`–`v15`, `mid1`), `neural-data`, `neural-train`, `neural-attr`, `smoke` |
@@ -434,6 +437,8 @@ with a different tokenizer version.
 ## Licence
 
 Code: MIT, see [LICENSE](LICENSE). The word classes come from WordNet 3.0, whose licence is in
-[engine/LICENSE-WORDNET](engine/LICENSE-WORDNET). The books are public-domain texts from
+[engine/LICENSE-WORDNET](engine/LICENSE-WORDNET). The corpus books are public-domain texts from
 [Project Gutenberg](https://www.gutenberg.org/); they are downloaded by the scripts, not stored
-here. The gallery quotes short fragments from them.
+here. Frank Herbert's novels and Dan Simmons' books in the gallery are licensed copies: they were
+processed locally and are not distributed. The gallery quotes short fragments from the books (for
+the licensed ones at most three per pattern, about 20 words each).
