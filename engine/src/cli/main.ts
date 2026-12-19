@@ -5,8 +5,8 @@ import { basename, dirname, join } from "node:path";
 import { isMainThread, workerData } from "node:worker_threads";
 import { gunzipSync, gzipSync } from "node:zlib";
 import {
-  BackgroundBuilder, type BackgroundModel, buildReport, decodeModel, encodeModel, mineDocs,
-  reportMarkdown, VARIANTS, type Variant,
+  BackgroundBuilder, type BackgroundModel, buildReport, cleanText, decodeModel, dedupeTexts, type Doc, encodeModel, mineDocs,
+  reportMarkdown, tokenize, VARIANTS, type Variant,
 } from "../core/index.js";
 import { expandInputs, readSplit, resolveDataRoot, tokenizeFiles, workerMain } from "./corpus.js";
 
@@ -71,7 +71,18 @@ async function analyzeCmd(args: ReturnType<typeof parseArgs>) {
   const jobs = expandInputs(args._.slice(1));
   log(`texts: ${jobs.length}`);
   const t0 = performance.now();
-  const docs = await tokenizeFiles(jobs, args.cache ? String(args.cache) : undefined, args.workers ? Number(args.workers) : undefined);
+  let docs: Doc[];
+  if (args.clean) {
+    // the site's upload cleaning: Gutenberg boilerplate, page headers, second copies of one book
+    const texts = jobs.map((j) => {
+      const c = cleanText(readFileSync(j.path, "utf8"));
+      if (c.headerLines) log(`${j.name}: ${c.headerLines} page-header lines removed`);
+      return { name: j.name, text: c.text };
+    });
+    const { kept, dropped } = dedupeTexts(texts);
+    for (const d of dropped) log(`Skipped ${d.text.name}: same book as ${d.sameAs.name} (${(d.overlap * 100).toFixed(0)} % shared)`);
+    docs = kept.map((t) => tokenize(t.name, t.text));
+  } else docs = await tokenizeFiles(jobs, args.cache ? String(args.cache) : undefined, args.workers ? Number(args.workers) : undefined);
   const tTok = performance.now() - t0;
   const variant = (args.variant ?? "cinnamon") as Variant;
   if (!VARIANTS.includes(variant)) throw new Error(`unknown variant ${variant}`);
@@ -107,7 +118,8 @@ async function main() {
   }
   console.log(`usage:
   cinnamon build-background --data <dir> --split <split.csv> --out model.bin.gz [--cache dir] [--limit n]
-  cinnamon analyze <dir-or-files...> --model model.bin.gz --out report.json [--variant cinnamon] [--topk 50]
+  cinnamon analyze <dir-or-files...> --model model.bin.gz --out report.json [--variant cinnamon] [--topk 50] [--clean]
+      (--clean: cut Gutenberg boilerplate and page headers, drop second copies of a book; no cache)
       [--gallery <author_slug>.json] [--author slug]   (also writes the site's gallery export)
   cinnamon eval --data <dir> --split <split.csv> --model model.bin.gz --out <dir> [--authors a,b] [--reports]`);
 }

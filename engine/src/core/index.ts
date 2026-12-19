@@ -16,6 +16,7 @@ export * from "./extend.js";
 export * from "./group.js";
 export * from "./spelling.js";
 export * from "./lexclass.js";
+export * from "./clean.js";
 export { symbols } from "./symbols.js";
 
 /**

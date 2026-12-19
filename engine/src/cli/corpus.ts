@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync, readdirSy
 import { cpus } from "node:os";
 import { dirname, join, basename, extname } from "node:path";
 import { Worker } from "node:worker_threads";
-import { deserializeDoc, serializeDoc, tokenize, TOKENIZER_VERSION, type Doc } from "../core/index.js";
+import { deserializeDoc, isJunkEntry, serializeDoc, tokenize, TOKENIZER_VERSION, type Doc } from "../core/index.js";
 
 export interface BookRow {
   path: string;
@@ -138,7 +138,7 @@ export function expandInputs(inputs: string[]): TokenizeJob[] {
     const st = statSync(p);
     if (st.isDirectory()) {
       for (const f of readdirSync(p).sort()) {
-        if (extname(f) === ".txt") jobs.push({ name: basename(f, ".txt"), path: join(p, f) });
+        if (!isJunkEntry(f)) jobs.push({ name: basename(f, ".txt"), path: join(p, f) });
       }
     } else jobs.push({ name: basename(p, extname(p)), path: p });
   }
