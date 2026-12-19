@@ -58,10 +58,11 @@ export interface PatternReport {
   /** 0.3: share of the matches inside quoted dialogue (paragraph quote parity) */
   speechShare?: number;
   /**
-   * 0.4: habit | dialect | tags | orthography (spelling preference, usually the publisher's);
+   * 0.4: habit | dialect | orthography (spelling preference, usually the publisher's);
+   * ("tags", inverted dialogue tags, until 0.6; old reports may still carry it)
    * 0.5: subject (recurring subject matter, in Report.subject)
    */
-  kind?: "habit" | "dialect" | "tags" | "orthography" | "subject";
+  kind?: "habit" | "dialect" | "orthography" | "subject";
   /** 0.6: below the display floors (robust ×2, typical ×4), shown because the list was short */
   weak?: boolean;
   /** 0.4: background count behind the lift (an upper bound for long templates and groups' estimate) */
@@ -95,7 +96,7 @@ export interface Report {
   subject?: PatternReport[];
 }
 
-const ENGINE = "cinnamon-engine 0.6";
+const ENGINE = "cinnamon-engine 0.7";
 
 /** Below this many background hits a lift is not quoted as a number. */
 export const BG_RARE = 10;
@@ -198,11 +199,6 @@ export function cinnamonPatterns(session: Session, k: number, list?: "habits" | 
       fam = "D";
       key = "D:" + lead.slice(0, 4).map((v) => v.key.slice(2)).join(" | ");
       rendering = "dialect: " + lead.slice(0, 3).map((v) => v.rendering).join(" · ");
-    } else if (cc.tagFamily && cc.variants.length > 1) {
-      // one entry for the author's inverted dialogue tags ("…," remarked the X)
-      fam = "T";
-      key = "T:" + lead.slice(0, 4).map((v) => v.key.slice(2)).join(" | ");
-      rendering = "dialogue tags: " + lead.slice(0, 3).map((v) => v.rendering).join(" · ");
     }
     if (cc.variants.length > 1) {
       fillers.unshift({

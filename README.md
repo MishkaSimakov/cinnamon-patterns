@@ -83,9 +83,9 @@ One TypeScript engine (`engine/`) serves the Node CLI, the Kaggle experiments an
    synonym of a common word stays a habit, because using it is a choice of word (*edifice* for
    *building*).
 7. **Grouping.** Variants of one word or phrase merge (*trail · trails · trail.*), as do templates
-   matching the same spans. Three kinds become one entry each: **dialogue tags** (*"…," declared
-   the · "…?" asked the*), **dialect** (elided or non-standard spellings used mostly in speech:
-   *thet · mebbe*) and **spelling preferences** (*toward* over *towards*, *gray* over *grey*). Each
+   matching the same spans. Two kinds become one entry each: **dialect** (elided or non-standard
+   spellings used mostly in speech: *thet, mebbe*) and **spelling preferences** (*toward* over
+   *towards*, *gray* over *grey*). Dialogue tags (*"…," declared the*) are ordinary habits. Each
    entry shows its **speech share**, the share of matches inside quoted dialogue, so a character's
    voice is not mistaken for the narrator's.
 8. **Templates and fragments.** Each entry is grown into its most specific readable template

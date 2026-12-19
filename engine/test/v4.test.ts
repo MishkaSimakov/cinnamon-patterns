@@ -40,9 +40,9 @@ describe("greedy grouping", () => {
   });
   it("collects families by kind", () => {
     const g = groupGreedy([
-      { sig: null, kind: "tags" as const, occ: occAt([10]) },
+      { sig: null, kind: "dialect" as const, occ: occAt([10]) },
       { sig: null, kind: "habit" as const, occ: occAt([50]) },
-      { sig: null, kind: "tags" as const, occ: occAt([90]) },
+      { sig: null, kind: "dialect" as const, occ: occAt([90]) },
     ]);
     expect(g).toEqual([[0, 2], [1]]);
   });

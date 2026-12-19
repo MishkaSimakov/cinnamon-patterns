@@ -229,9 +229,6 @@ Burroughs' `in an NOUN to VERB` → effort 43, attempt 24, endeavor 8.
   articles (*trail · trails · trail.*; *discern · discerned*).
 - **Overlap**: at least 50 % of the matches overlap, both ways.
 - **Families** by kind:
-  - *dialogue tags* (family T): inverted tags, a closing quote followed by a verb (*"…," declared the
-    · "…?" asked the*). A template where a word precedes the quote (`my dear, " VERB`) is a habit,
-    not a tag;
   - *dialect* (family D): elided spellings wherever they occur (a dialect narrator writes *'im*
     outside quotes too), and spellings rarer than 5 per million in the background that are used at
     least 75 % inside dialogue (*thet*, *mebbe*). Standard clitics (*'s*, *'ve*, *n't*) never count;

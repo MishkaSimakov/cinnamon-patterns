@@ -129,7 +129,6 @@ export interface CinnamonCluster {
   speechShare: number;
   variants: { key: string; rendering: string; count: number; note?: string }[]; // merged entries (incl. this one)
   dialect: boolean;
-  tagFamily?: boolean; // a family of inverted dialogue tags
   weak?: boolean; // below the display floors, shown to fill a short list
   kind?: GroupKind;
 }
@@ -868,7 +867,6 @@ export class Session {
       // eye-dialect: elided spellings ('im, ridin') wherever they occur, or rare spellings (thet,
       // mebbe) used mostly in characters' speech
       if (ns === "elided" || (ns === "rare" && r.speechShare >= this.opts.dialectSpeech)) return "dialect";
-      if (this.isDialogueTag(r.template)) return "tags";
       if (this.spelling(r.template)) return "orthography";
       if (this.opts.subjectSplit && this.subjectWordOfTemplate(r.template) !== null) return "subject";
       return "habit";
@@ -879,7 +877,7 @@ export class Session {
       r.dialect = r.kind === "dialect";
     }
     // each list keeps its own kind: a habit grown into subject matter (or the reverse) leaves it
-    // (dialect, tags and spelling stay habits even when their word is topical: 'cos, mate)
+    // (dialect and spelling stay habits even when their word is topical: 'cos, mate)
     const own = ext.filter((r) => list === "cinnamon" || (subjectList ? r.kind === "subject" : r.kind !== "subject"));
     ext.length = 0;
     ext.push(...own);
@@ -895,7 +893,7 @@ export class Session {
         out.push({ ...head, variants: [] });
         continue;
       }
-      // representative: tags, dialect, spelling show their most distinctive member (the head); a
+      // representative: dialect and spelling show their most distinctive member (the head); a
       // habit's variants show the most frequent plain form ("trail", not "trail.")
       let rep = head;
       if (!isFamilyKind(head.kind!)) {
@@ -920,11 +918,11 @@ export class Session {
       const occ = unionOccurrences(lists);
       const st = occStats(this.extendContext(), occ, rep.template!.slots, bgCount, false, bgBooks, kb, Number.isFinite(kb), hasNoun);
       if (subjectList) { st.cin += st.topic; st.topic = 0; }
-      // rank: a habit by its union; a family (dialect, tags, spelling) is as notable as its best
+      // rank: a habit by its union; a family (dialect, spelling) is as notable as its best
       // member, since its weaker forms dilute the union lift the entry displays. Floors use the union.
       const score = !isFamilyKind(head.kind!) ? st.cin : Math.max(st.cin, head.score);
       out.push({
-        ...rep, kind: head.kind, dialect: head.kind === "dialect", tagFamily: head.kind === "tags",
+        ...rep, kind: head.kind, dialect: head.kind === "dialect",
         stats: st, occ, score, speechShare: speechShare(this.docs, occ),
         cluster: { ...rep.cluster, members: [...new Set(members.flatMap((m) => m.cluster.members))] },
         variants: members.map((m) => ({ key: m.key, rendering: renderKey(m.key), count: m.occ.length, note: m.kind === "orthography" ? this.spellingNote(m.template!) : undefined })),
@@ -1006,24 +1004,6 @@ export class Session {
     let a = 0;
     for (const c of this.counts) a += c[i];
     return { author: a, bg: this.bg.C[i] };
-  }
-
-  /** An inverted dialogue tag: a quote slot directly followed by a verb (", " remarked", "" declared the"). */
-  isDialogueTag(t: Template): boolean {
-    const o = t.occ[0];
-    if (!o) return false;
-    const d = this.docs[o.doc];
-    for (let i = 0; i + 1 < t.slots.length; i++) {
-      const a = t.slots[i], b = t.slots[i + 1];
-      if (a.k === "lit" && /\p{L}/u.test(symbols.str[a.sym]) && symbols.str[a.sym] !== BOUNDARY) return false; // "Well!" said, "my dear," said: the words lead
-      if (a.k !== "lit" || symbols.str[a.sym] !== '"') continue;
-      if (b.k === "abs" && symbols.str[b.sym] === "VERB") return true;
-      if (b.k === "lit") {
-        const p = slotPosition(t.slots, o, i + 1);
-        if (p >= 0 && d.pos[p] === POS_CODE.VERB) return true;
-      }
-    }
-    return false;
   }
 
   /** "elided" for a form like 'tis / ridin', "rare" for a word rare in the background (thet, mebbe), else "". */

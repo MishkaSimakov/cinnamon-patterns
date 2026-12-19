@@ -86,16 +86,16 @@ describe("variant grouping", () => {
   });
 });
 
-describe("dialogue-tag family", () => {
-  it("groups inverted tags that follow different punctuation into one entry", () => {
+describe("no dialogue-tag family", () => {
+  it("leaves tag-like templates as separate habits unless their matches overlap", () => {
     const lit = (w: string): Slot => ({ k: "lit", sym: symbols.id(w) });
     const occ = (s: number): TOcc[] => [{ doc: 0, start: s, end: s + 3, gs: -1, ge: -1 }];
     const g = groupItems([
-      { slots: [lit('"'), lit("declared"), lit("the")], occ: occ(10), score: 3, topic: 0, dialect: false, tag: true },
-      { slots: [lit("?"), lit('"'), lit("asked"), lit("the")], occ: occ(60), score: 2, topic: 0, dialect: false, tag: true },
+      { slots: [lit('"'), lit("declared"), lit("the")], occ: occ(10), score: 3, topic: 0, dialect: false },
+      { slots: [lit("?"), lit('"'), lit("asked"), lit("the")], occ: occ(60), score: 2, topic: 0, dialect: false },
       { slots: [lit("so"), lit("the")], occ: occ(120), score: 1, topic: 0, dialect: false },
     ], 100000);
-    expect(g.length).toBe(2);
+    expect(g.length).toBe(3);
   });
 });
 

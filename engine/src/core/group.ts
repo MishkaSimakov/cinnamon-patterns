@@ -1,8 +1,7 @@
 // Display grouping for the cinnamon list: one entry per habit.
 //  - variants of one word or phrase (trail / trails / trail. / the trail; discern / discerned)
 //    share a stem signature;
-//  - families of templates matching the same text spans within ±2 tokens (Baum's inverted
-//    dialogue tags: declared the / asked the / , " remarked / , " VERB the NOUN);
+//  - templates matching the same text spans within ±2 tokens (two renderings of one habit);
 //  - an author's eye-dialect (≥ 90 % inside quoted speech, elided or non-standard spellings)
 //    becomes one "dialect" entry.
 import { FUNCTION_WORDS } from "./lexicon.js";
@@ -89,7 +88,6 @@ export interface GroupItem {
   score: number;
   topic: number;
   dialect: boolean; // speech ≥ 0.9 and an elided / non-standard spelling
-  tag?: boolean; // an inverted dialogue tag (closing quote + verb: , " remarked / " declared the)
 }
 
 /** Union-find grouping; returns arrays of item indices, best group first is not implied. */
@@ -107,10 +105,8 @@ export function groupItems(items: GroupItem[], totalTokens: number, overlap = 0.
   const join = (a: number, b: number) => { const x = find(a), y = find(b); if (x !== y) parent[Math.max(x, y)] = Math.min(x, y); };
   const sig = items.map((it) => (it.slots ? signature(it.slots) : null));
   const firstDialect = items.findIndex((it) => it.dialect);
-  const firstTag = items.findIndex((it) => it.tag);
   for (let i = 0; i < n; i++) {
     if (items[i].dialect && firstDialect >= 0) join(firstDialect, i);
-    if (items[i].tag && !items[i].dialect && firstTag >= 0 && !items[firstTag].dialect) join(firstTag, i);
     for (let j = 0; j < i; j++) {
       if (sig[i] && sig[i] === sig[j] && sig[i]!.startsWith("c:")) { join(i, j); continue; }
       const small = items[i].occ.length <= items[j].occ.length ? i : j;
@@ -159,10 +155,10 @@ export function variantSignature(slots: Slot[]): string | null {
   return t.join(" ");
 }
 
-export type GroupKind = "habit" | "dialect" | "tags" | "orthography" | "subject";
+export type GroupKind = "habit" | "dialect" | "orthography" | "subject";
 
 /** Kinds collected as one family entry (all members of the kind join its first entry). */
-export const isFamilyKind = (k: GroupKind): boolean => k === "dialect" || k === "tags" || k === "orthography";
+export const isFamilyKind = (k: GroupKind): boolean => k === "dialect" || k === "orthography";
 
 export interface GreedyItem {
   sig: string | null;
@@ -172,7 +168,7 @@ export interface GreedyItem {
 
 /**
  * Greedy grouping of items already sorted best first. An item joins the first group whose head
- * has the same kind for a family kind (dialect, tags, orthography), or, for habits, the same
+ * has the same kind for a family kind (dialect, orthography), or, for habits, the same
  * variant signature or a strict mutual overlap (≥ 50 % of each one's matches within ±2 tokens of
  * the other's: two renderings of the same text). Returns index lists, head first.
  */
