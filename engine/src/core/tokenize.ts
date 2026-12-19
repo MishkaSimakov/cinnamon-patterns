@@ -106,6 +106,35 @@ function posSym(code: number): number {
   return (posSymCache[code] ??= symbols.id(UPOS[code]));
 }
 
+/** Characters wink-nlp may drop between tokens without counting them as preceding spaces. */
+const DROPPABLE = /[\s\p{Cf}]/u;
+
+/**
+ * Char start of every wink token in `piece`. wink reports each token's value and the spaces
+ * before it, but it drops some whitespace and format characters without counting them (U+FEFF,
+ * U+2028/U+2029, form feed, vertical tab, U+1680, U+2000/U+2001, U+2006–U+2008, U+3000): offsets
+ * summed from values and spaces alone drift by one per such character, and EPUB-to-text
+ * conversions carry hundreds of them. Each token is therefore found in the text: where the sum
+ * does not land on the token's value, the dropped characters after the previous token are
+ * skipped. Only offsets change; the tokens themselves are wink's.
+ */
+export function tokenStarts(piece: string, values: string[], spaces: string[]): Int32Array {
+  const starts = new Int32Array(values.length);
+  let off = 0;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    let s = off + spaces[i].length;
+    if (!piece.startsWith(v, s)) {
+      let p = off;
+      while (p < piece.length && !piece.startsWith(v, p) && DROPPABLE.test(piece[p])) p++;
+      if (piece.startsWith(v, p)) s = p;
+    }
+    starts[i] = s;
+    off = s + v.length;
+  }
+  return starts;
+}
+
 export function tokenize(name: string, text: string): Doc {
   const norm = prenormalize(text);
   const its = nlp().its;
@@ -132,14 +161,7 @@ export function tokenize(name: string, text: string): Doc {
     const types = toks.out(its.type) as string[];
     const tags = toks.out(its.pos) as string[];
     const spaces = toks.out(its.precedingSpaces) as string[];
-    // token char offsets by accumulation (wink is lossless)
-    const starts = new Int32Array(values.length);
-    let off = 0;
-    for (let i = 0; i < values.length; i++) {
-      off += spaces[i].length;
-      starts[i] = off;
-      off += values[i].length;
-    }
+    const starts = tokenStarts(piece, values, spaces);
     const sentOf = new Int32Array(values.length).fill(-1);
     const spans: number[][] = [];
     doc.sentences().each((s: { out: (x: unknown) => unknown }) => {
