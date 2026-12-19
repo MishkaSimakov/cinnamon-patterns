@@ -2,7 +2,6 @@ import { useEffect, useState } from "preact/hooks";
 import { ResultView } from "../components/ResultView.tsx";
 import { type GalleryCard, loadAuthor, loadIndex } from "../lib/gallery.ts";
 import type { AuthorResult } from "../lib/model.ts";
-import { backgroundOf } from "../lib/backgrounds.ts";
 
 export function Author({ slug }: { slug: string }) {
   const [r, setR] = useState<AuthorResult | null>(null);
@@ -27,7 +26,6 @@ export function Author({ slug }: { slug: string }) {
     <article class="author">
       <p class="crumb"><a href={card?.era === "mid" ? "#/mid" : "#/"}>← All {card?.era === "mid" ? "mid-century and later " : ""}authors</a></p>
       <h1>{r.name}</h1>
-      {card && <p class="note bgline">Compared with {backgroundOf(card.era).about}.</p>}
       <details class="books">
         <summary>
           {r.books.length} books{tokens ? ` · ${(tokens / 1e6).toFixed(2)} million tokens` : ""}
