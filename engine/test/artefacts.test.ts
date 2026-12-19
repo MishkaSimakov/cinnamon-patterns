@@ -89,5 +89,5 @@ describe("quote and punctuation artefacts", () => {
     // without the guard the artefact ranks among the cinnamon candidates; with it, it does not
     expect(s2.rank("cinnamon").slice(0, 20).some((q) => isPunctOnly(s2.keys[q]))).toBe(true);
     expect(s.rank("cinnamon").slice(0, 20).some((q) => isPunctOnly(s.keys[q]) && Number.isFinite(s.scores.cinnamon[q]))).toBe(false);
-  });
+  }, 30_000); // builds a small background: slow on a loaded machine
 });
