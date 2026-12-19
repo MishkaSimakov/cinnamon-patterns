@@ -108,7 +108,7 @@ function compactPattern(p: Obj, bookIds: string[]): Obj {
     examples: p.examples.map((f: Obj) => ({ book: f.book, text: f.text, highlights: f.highlights })),
   };
   // engine 0.2 fields
-  if (p.fillers?.length) out.fillers = p.fillers.map((f: Obj) => ({ slot: f.slot, top: f.top.slice(0, 12) }));
+  if (p.fillers?.length) out.fillers = p.fillers.map((f: Obj) => ({ slot: f.slot, distinct: f.distinct, top: f.top.slice(0, 12) }));
   if (p.cinnamon?.robustLift !== undefined) out.robustLift = r2(p.cinnamon.robustLift);
   if (p.ratioIsLowerBound || p.cinnamon?.backgroundExact === false) out.liftIsLowerBound = true;
   return out;

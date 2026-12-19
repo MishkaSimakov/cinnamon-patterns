@@ -1,7 +1,7 @@
 // Web Worker: downloads the background model once, then runs the engine's analyze() on the
 // uploaded texts. Nothing leaves the browser: the only request is the model file.
 import { gunzipSync } from "fflate";
-import { analyze, type BackgroundModel, decodeModel, TOKENIZER_VERSION } from "@engine/index.ts";
+import { analyze, type AnalyzeOptions, type BackgroundModel, decodeModel, TOKENIZER_VERSION } from "@engine/index.ts";
 import type { FromWorker, Stage, ToWorker } from "./protocol.ts";
 
 // the model of the chosen background, loaded on first use; switching backgrounds replaces it
@@ -66,6 +66,9 @@ function loadModel(url: string): Promise<BackgroundModel> {
   return modelLoading;
 }
 
+/** Matches kept per pattern for the pattern pages of an upload. */
+const MATCHES = 2000;
+
 const STAGE_TEXT: Record<string, string> = {
   tokenize: "Tagging the texts",
   count: "Counting patterns in each text",
@@ -80,9 +83,13 @@ async function run(texts: { name: string; text: string }[], modelUrl: string) {
   modelMs = 0;
   const bg = await loadModel(modelUrl);
   const tRun = performance.now();
-  const report = analyze(texts, bg, {
+  // `matches`: every match of each pattern up to this many (PatternReport.matches), for the
+  // pattern pages; an engine without the option ignores it
+  const options: Partial<AnalyzeOptions> & { matches?: number } = {
     onProgress: (stage, fraction) => progress(stage as Stage, fraction, STAGE_TEXT[stage] ?? stage),
-  });
+    matches: MATCHES,
+  };
+  const report = analyze(texts, bg, options);
   const timingsMs: Record<string, number> = { model: modelMs, analyze: performance.now() - tRun, total: performance.now() - t0 };
   for (const [k, v] of Object.entries(report.timingsMs)) timingsMs["engine." + k] = v;
   const tokens = report.books.reduce((a, b) => a + b.tokens, 0);

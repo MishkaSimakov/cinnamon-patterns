@@ -16,6 +16,8 @@ export interface Fragment {
 export interface FillerGroup {
   slot: string | null;
   items: { text: string; count: number | null }[];
+  /** distinct fillers seen in this slot (engine `Fillers.distinct`), when the data has it */
+  distinct: number | null;
 }
 
 export interface Pattern {
@@ -48,6 +50,8 @@ export interface Pattern {
   fillers: FillerGroup[];
   members: string[];
   examples: Fragment[];
+  /** every match (up to the engine's `matches` cap) for uploads; null when the report has none */
+  matches: Fragment[] | null;
   /** offline neural check (engine gallery export), null when absent */
   attention: { enrichment: number; inChunks: number } | null;
 }
@@ -216,6 +220,11 @@ function normFragment(f: unknown, books: BookInfo[]): Fragment | null {
   return { book: str(book) ?? "", text, highlights: highlights.filter(([a, b]) => a >= 0 && b > a && a <= text.length) };
 }
 
+/** Fragments in any supported shape; anything unreadable is dropped. */
+export function normFragments(x: unknown, books: BookInfo[]): Fragment[] {
+  return Array.isArray(x) ? x.map((f) => normFragment(f, books)).filter((f): f is Fragment => f !== null) : [];
+}
+
 function normFillerItems(x: unknown): { text: string; count: number | null }[] {
   if (!Array.isArray(x)) {
     if (isObj(x) && !Array.isArray(x)) {
@@ -244,20 +253,20 @@ function normFillers(x: unknown): FillerGroup[] {
     if (x.length && x.every((g) => isObj(g) && Array.isArray(first(g, "values", "items", "top", "fillers")))) {
       return x.map((g) => {
         const o = g as Obj;
-        return { slot: str(first(o, "slot", "name", "tag", "pos")), items: normFillerItems(first(o, "values", "items", "top", "fillers")) };
+        return { slot: str(first(o, "slot", "name", "tag", "pos")), items: normFillerItems(first(o, "values", "items", "top", "fillers")), distinct: num(o.distinct) };
       }).filter((g) => g.items.length);
     }
     // array of arrays of fillers (one per slot)
     if (x.length && x.every((g) => Array.isArray(g) && g.length && typeof g[0] !== "string" && (Array.isArray(g[0]) || isObj(g[0])))) {
-      return x.map((g) => ({ slot: null, items: normFillerItems(g) })).filter((g) => g.items.length);
+      return x.map((g) => ({ slot: null, items: normFillerItems(g), distinct: null })).filter((g) => g.items.length);
     }
     const items = normFillerItems(x);
-    return items.length ? [{ slot: null, items }] : [];
+    return items.length ? [{ slot: null, items, distinct: null }] : [];
   }
   if (isObj(x)) {
     const flat = normFillerItems(x);
-    if (flat.length) return [{ slot: null, items: flat }];
-    return Object.entries(x).map(([slot, v]) => ({ slot, items: normFillerItems(v) })).filter((g) => g.items.length);
+    if (flat.length) return [{ slot: null, items: flat, distinct: null }];
+    return Object.entries(x).map(([slot, v]) => ({ slot, items: normFillerItems(v), distinct: null })).filter((g) => g.items.length);
   }
   return [];
 }
@@ -302,7 +311,8 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
   if (!rendering) return null;
   const [booksWith, nBooks] = normCoverage(p);
   const exRaw = first(p, "examples", "fragments", "ex", "contexts");
-  const examples = Array.isArray(exRaw) ? exRaw.map((f) => normFragment(f, books)).filter((f): f is Fragment => f !== null) : [];
+  const examples = normFragments(exRaw, books);
+  const matches = Array.isArray(p.matches) ? normFragments(p.matches, books) : null;
   const membersRaw = first(p, "members", "covers", "variants");
   const members = Array.isArray(membersRaw)
     ? membersRaw.map((m) => (typeof m === "string" ? m : isObj(m) ? str(first(m, "rendering", "key", "text")) : null)).filter((m): m is string => !!m)
@@ -354,6 +364,7 @@ export function normPattern(p: unknown, books: BookInfo[], nBooksDefault: number
     fillers: normFillers(first(p, "fillers", "slotFillers", "slots")),
     members,
     examples,
+    matches,
     attention: normAttention(p.attention),
   };
 }

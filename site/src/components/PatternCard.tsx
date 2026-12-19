@@ -1,5 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
+import { entryNote, spread } from "../lib/fragments.ts";
+import { totalMatches } from "../lib/matches.ts";
 import { type AuthorResult, pooled, bookTitle, formatLift, type Fragment, type Pattern, surname } from "../lib/model.ts";
 import { familyForms } from "../lib/render.ts";
 import { countRange, liftRange, selectTipRows, tipSummary } from "../lib/tip.ts";
@@ -22,7 +24,7 @@ export function familyLabel(f: string | null): string {
   return FAMILY[f] ?? f;
 }
 
-function FragmentText({ f }: { f: Fragment }) {
+export function FragmentText({ f }: { f: Fragment }) {
   const parts = [];
   let pos = 0;
   for (const [a, b] of [...f.highlights].sort((x, y) => x[0] - y[0])) {
@@ -35,40 +37,7 @@ function FragmentText({ f }: { f: Fragment }) {
   return <>{parts}</>;
 }
 
-// Fragments containing an ethnic slur are not shown as examples on a page meant for a general
-// audience; the pattern itself and its counts are unaffected. A small explicit list, whole words.
-const HIDDEN = [
-  /\bnigg(?:er|ers|ah|a|as|ahs)\b/i,
-  /\bjaps?\b/i,
-  /\bgreasers?\b/i,
-  /\b(?:wop|dago|kike|spic|gook|redskin)s?\b/i,
-  /\bdark(?:ie|ies|y|eys?)\b/i,
-  /\bChinks?\b/, // capitalised only: "a chink in the wall" is ordinary
-];
-const hidden = (t: string) => HIDDEN.some((re) => re.test(t));
-
-/** Notes and fragment order for single entries that need context. */
-const ENTRY_NOTES: { author: string; rendering: string; note: string; demote?: RegExp }[] = [
-  {
-    author: "robert-e-howard",
-    rendering: "the black",
-    note: "Much of this is pulp-era racial description of characters (the black man, the black people), alongside colour words; shown as found.",
-    demote: /\bthe black (?:jailers?|queen|king|chief|man|men|people|woman|women|girls?|slaves?|warriors?|villages?|savages?|giants?|ones?)\b/i,
-  },
-];
-const entryNote = (r: AuthorResult, p: Pattern) => ENTRY_NOTES.find((n) => n.author === r.slug && n.rendering === p.rendering);
-
-/** Fragments ordered so consecutive ones come from different books. */
-function spread(all: Fragment[], demote?: RegExp): Fragment[] {
-  const ex = all.filter((f) => !hidden(f.text));
-  const by = new Map<string, Fragment[]>();
-  for (const f of ex) by.set(f.book, [...(by.get(f.book) ?? []), f]);
-  const out: Fragment[] = [];
-  for (let r = 0; out.length < ex.length; r++) for (const list of by.values()) if (list[r]) out.push(list[r]);
-  return demote ? [...out.filter((f) => !demote.test(f.text)), ...out.filter((f) => demote.test(f.text))] : out;
-}
-
-function BookStrip({ p }: { p: Pattern }) {
+export function BookStrip({ p }: { p: Pattern }) {
   if (!p.perBook || p.perBook.length < 2) return null;
   const vals = p.perBook.map((v) => (v === null ? 0 : v));
   const maxLog = Math.max(1, ...vals.map((v) => Math.log2(1 + v)));
@@ -88,7 +57,7 @@ export function shownLift(p: Pattern): number | null {
 }
 
 /** "about N times": whole numbers from 3 up, tens from 100 up. */
-function about(x: number): string {
+export function about(x: number): string {
   if (x >= 100) return String(Math.round(x / 10) * 10);
   if (x >= 2.95) return String(Math.round(x));
   return x.toFixed(1).replace(/\.0$/, "");
@@ -169,10 +138,10 @@ function LiftTip({ p, r, children }: { p: Pattern; r: AuthorResult; children: Co
 }
 
 /** Family entries (dialect, spelling) are one entry for several forms. */
-const isGroup = (family: string | null | undefined) => family === "D" || family === "O";
+export const isGroup = (family: string | null | undefined) => family === "D" || family === "O";
 
 /** The forms of a variant group, without the spelling note ("gray — gray 120 vs grey 3 …"). */
-const variantForms = (p: Pattern): string[] =>
+export const variantForms = (p: Pattern): string[] =>
   p.fillers.filter((g) => g.slot === "variant").flatMap((g) => g.items.map((it) => it.text.split(" — ")[0]));
 
 /**
@@ -198,12 +167,14 @@ export function PatternHead({ rendering, family, speechShare = null, maxForms = 
   );
 }
 
-const SLOT_LABEL: Record<string, string> = {
-  NOUN: "noun", VERB: "verb", ADJ: "adjective", ADV: "adverb", PRON: "pronoun", NUM: "number", AUX: "auxiliary", DET: "determiner",
-  ADP: "preposition", CCONJ: "conjunction", SCONJ: "conjunction", INTJ: "interjection", PART: "particle", "…": "gap", ___: "slot",
-};
+/** "All 56 matches and details →": N is the sum of the per-book counts. */
+function detailsLabel(p: Pattern): string {
+  const n = totalMatches(p);
+  if (n === null) return "All matches and details →";
+  return n === 1 ? "1 match and details →" : `All ${n.toLocaleString("en")} matches and details →`;
+}
 
-export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: AuthorResult }) {
+export function PatternCard({ p, rank, r, href }: { p: Pattern; rank: number; r: AuthorResult; href?: string }) {
   const [open, setOpen] = useState(false);
   const note = entryNote(r, p);
   const examples = spread(p.examples, note?.demote);
@@ -218,7 +189,9 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
     <li class="pattern">
       <div class="phead">
         <span class="rank">{rank}</span>
-        <PatternHead rendering={p.rendering} family={p.family} speechShare={p.speechShare} forms={group ? groupForms : undefined} maxForms={open ? 9 : 3} kind={false} />
+        {href
+          ? <a class="phrase" href={href}><PatternHead rendering={p.rendering} family={p.family} speechShare={p.speechShare} forms={group ? groupForms : undefined} maxForms={open ? 9 : 3} kind={false} /></a>
+          : <PatternHead rendering={p.rendering} family={p.family} speechShare={p.speechShare} forms={group ? groupForms : undefined} maxForms={open ? 9 : 3} kind={false} />}
       </div>
       <div class="meta">
         {(p.bgRare || lift !== null || (p.perBook && p.perBook.length > 1)) && (
@@ -230,26 +203,14 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
         )}
       </div>
       {note && <p class="entry-note">{note.note}</p>}
-      {p.fillers.length > 0 && (
+      {!group && variants && (
         <div class="fillers">
-          {p.fillers.map((g) =>
-            g.slot === "variant" ? (
-              !group && (
-                <div class="variants">
-                  <span class="flabel">variants:</span>{" "}
-                  {g.items.slice(0, open ? 30 : 6).map((it) => (
-                    <span class="alt"><Rendering text={it.text} />{it.count !== null && <small> {it.count}</small>}</span>
-                  ))}
-                </div>
-              )
-            ) : (
-              <div>
-                <span class="flabel">{g.slot ? `${SLOT_LABEL[g.slot] ?? g.slot}:` : "fillers:"}</span>{" "}
-                {g.items.slice(0, 12).map((it) => (
-                  <span class="filler">{it.text}{it.count !== null && <small> {it.count}</small>}</span>
-                ))}
-              </div>
+          <div class="variants">
+            <span class="flabel">variants:</span>{" "}
+            {variants.items.slice(0, open ? 30 : 6).map((it) => (
+              <span class="alt"><Rendering text={it.text} />{it.count !== null && <small> {it.count}</small>}</span>
             ))}
+          </div>
         </div>
       )}
       {shown.length > 0 && (
@@ -270,6 +231,7 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
           {open ? "Show less" : examples.length > 1 ? `${examples.length - 1} more ${examples.length === 2 ? "example" : "examples"}` : "More forms"}
         </button>
       )}
+      {href && <a class="details" href={href}>{detailsLabel(p)}</a>}
       {open && p.attention && p.attention.inChunks >= 10 && (
         <p class="attn">
           Offline neural check: passages a classifier relied on overlap this pattern {p.attention.enrichment.toFixed(1)}× as often as

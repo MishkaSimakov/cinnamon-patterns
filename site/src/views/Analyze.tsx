@@ -5,6 +5,7 @@ import { type AuthorResult, cleanTitle, normalizeResult, type TitleMap } from ".
 import { addTexts, type InputText, makeText, readFiles } from "../lib/prep.ts";
 import { analyzeInWorker, cancelAnalysis } from "../worker/client.ts";
 import type { Progress, ResultBundle } from "../worker/protocol.ts";
+import { PatternPage } from "./PatternPage.tsx";
 
 const MIN_TEXTS = 3;
 const SHORT = 10_000;
@@ -34,7 +35,8 @@ function toResult(bundle: ResultBundle, texts: InputText[], era: string): Author
   return r;
 }
 
-export function Analyze() {
+/** The analyser; with `pattern`, that pattern's page over the hidden (still mounted) analyser. */
+export function Analyze({ pattern }: { pattern?: { list: string; key: string } }) {
   const [texts, setTexts] = useState<InputText[]>([]);
   const [paste, setPaste] = useState("");
   const [pasteName, setPasteName] = useState("");
@@ -115,7 +117,8 @@ export function Analyze() {
   const ready = texts.length >= MIN_TEXTS && !running && dupes.length === 0 && texts.every((t) => t.words > 0);
 
   return (
-    <article class="analyze">
+    <>
+    <article class="analyze" hidden={!!pattern}>
       <h1>Find the cinnamon expressions in your own books</h1>
       <p class="privacy">
         <strong>Nothing is uploaded.</strong> The page downloads one file, an 8 MB background model (pattern counts from other authors' books), and then works offline:
@@ -217,9 +220,11 @@ export function Analyze() {
             {bundle.timingsMs.model ? ` (model download and unpacking ${(bundle.timingsMs.model / 1000).toFixed(1)} s)` : ""} ·{" "}
             <button class="linkish" onClick={download}>download the full report (JSON)</button>
           </p>
-          <ResultView r={result} initialRanking={bundle.defaultRanking} />
+          <ResultView r={result} initialRanking={bundle.defaultRanking} slug={null} />
         </section>
       )}
     </article>
+    {pattern && <PatternPage r={result} slug={null} list={pattern.list} pkey={pattern.key} />}
+    </>
   );
 }
