@@ -1,6 +1,7 @@
 import { useMemo, useState } from "preact/hooks";
 import { type AuthorResult, POOLING_NOTE, pooled, RANKING_HELP, SUBJECT_HELP } from "../lib/model.ts";
 import { familyLabel, PatternCard } from "./PatternCard.tsx";
+import { Popover } from "./Popover.tsx";
 
 const plural = (label: string) => (label.endsWith("s") ? label : label.endsWith("dialect") ? label : label + "s");
 
@@ -30,20 +31,23 @@ export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRank
         {families.length > 1 && (
           <label class="ctl">
             Show{" "}
-            <select value={fam} onChange={(e) => setFam((e.target as HTMLSelectElement).value)}>
-              <option value="all">all kinds</option>
-              {families.map((f) => <option value={f}>{plural(familyLabel(f))}</option>)}
-            </select>
+            <span class="sel">
+              <select value={fam} onChange={(e) => setFam((e.target as HTMLSelectElement).value)}>
+                <option value="all">all kinds</option>
+                {families.map((f) => <option value={f}>{plural(familyLabel(f))}</option>)}
+              </select>
+            </span>
           </label>
+        )}
+        {RANKING_HELP[ranking.id] && (
+          <Popover class="info" wrapClass="infotip" popClass="infopop" label={`What the ${ranking.label} list shows`} trigger="i">
+            <p><b>{ranking.label}.</b> {RANKING_HELP[ranking.id]}</p>
+            {ranking.id === "cinnamon" && r.subject.length > 0 && <p><b>Recurring subject matter.</b> {SUBJECT_HELP}</p>}
+            {ranking.id === "cinnamon" && pooled(r) && <p class="muted">{POOLING_NOTE}</p>}
+          </Popover>
         )}
       </div>
       {ranking.id === "cinnamon" && r.subject.length > 0 && <h2 class="section">Habits</h2>}
-      {RANKING_HELP[ranking.id] && (
-        <p class="rhelp">
-          <strong>{ranking.label}.</strong> {RANKING_HELP[ranking.id]}
-          {ranking.id === "cinnamon" && pooled(r) && ` ${POOLING_NOTE}`}
-        </p>
-      )}
       <ol class="patterns">
         {list.slice(0, limit).map(({ p, rank }) => <PatternCard key={`${ranking.id}-${rank}`} p={p} rank={rank} r={r} />)}
       </ol>
@@ -53,7 +57,6 @@ export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRank
       {ranking.id === "cinnamon" && r.subject.length > 0 && (
         <details class="subject">
           <summary><h3>Recurring subject matter <span class="count">{r.subject.length}</span></h3></summary>
-          <p class="note">{SUBJECT_HELP}</p>
           <ol class="patterns">
             {r.subject.map((p, i) => <PatternCard key={`subject-${i}`} p={p} rank={i + 1} r={r} />)}
           </ol>

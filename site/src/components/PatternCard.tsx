@@ -1,7 +1,9 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { type AuthorResult, POOLING_NOTE, pooled, bookTitle, formatLift, type Fragment, type Pattern, surname } from "../lib/model.ts";
+import { useState } from "preact/hooks";
+import { type AuthorResult, pooled, bookTitle, formatLift, type Fragment, type Pattern, surname } from "../lib/model.ts";
 import { familyForms } from "../lib/render.ts";
+import { countRange, liftRange, selectTipRows, tipSummary } from "../lib/tip.ts";
+import { Popover, titleIfTruncated } from "./Popover.tsx";
 import { Rendering } from "./Rendering.tsx";
 
 const FAMILY: Record<string, string> = {
@@ -123,126 +125,47 @@ function TipSentence({ p, r }: { p: Pattern; r: AuthorResult }) {
 
 function TipRows({ p, r }: { p: Pattern; r: AuthorResult }) {
   if (!p.perBook || p.perBook.length < 2 || r.books.length !== p.perBook.length) return null;
-  const vals = p.perBook.map((v) => (v === null ? 0 : v));
-  const max = Math.max(1.25, ...vals);
-  const counts = p.bgRare ? p.perBookCount : null;
+  const unit = r.source === "local" || pooled(r) ? "text" : "book";
+  // entries almost absent in the background list occurrence counts, not ×values
+  const counts = p.bgRare && p.perBookCount && p.perBookCount.length === p.perBook.length ? p.perBookCount : null;
+  const sel = selectTipRows(counts ?? p.perBook);
+  const max = counts ? Math.max(1, ...sel.shown.map((x) => x.v)) : Math.max(1.25, ...sel.shown.map((x) => x.v));
+  const rest = tipSummary(sel, unit, counts ? countRange : liftRange(formatLift));
   return (
     <>
-      <div class="tbars">
-        {vals.map((v, i) => {
-          const title = r.books[i].title;
-          const value = counts ? (counts[i] === null ? "–" : String(counts[i])) : v > 0 ? formatLift(v) : "×0";
-          return (
-            <>
-              <span class="tbook" title={title}>{title}</span>
-              <span class="track" aria-hidden="true">
-                <span class="fill" style={{ width: `${(100 * v) / max}%` }} />
-                {!counts && <span class="one" style={{ left: `${100 / max}%` }} />}
-              </span>
-              <span class="val">{value}</span>
-            </>
-          );
-        })}
-      </div>
+      {sel.shown.length > 0 && (
+        <div class="tbars">
+          {sel.shown.map(({ i, v }) => {
+            const title = r.books[i].title;
+            return (
+              <>
+                <span class="tbook" onPointerEnter={(e) => titleIfTruncated(e, title)}>{title}</span>
+                <span class="track" aria-hidden="true">
+                  <span class="fill" style={{ width: `${(100 * v) / max}%` }} />
+                  {!counts && <span class="one" style={{ left: `${100 / max}%` }} />}
+                </span>
+                <span class="val">{counts ? String(v) : formatLift(v)}</span>
+              </>
+            );
+          })}
+        </div>
+      )}
+      {rest.length > 0 && <div class="trest">{rest.map((l) => <div>{l}</div>)}</div>}
       {counts
-        ? <div class="legend">times it occurs in each {r.source === "local" || pooled(r) ? "text" : "book"}</div>
+        ? <div class="legend">times it occurs in each {unit}</div>
         : <div class="legend"><i aria-hidden="true" /> how often other writers use it</div>}
     </>
   );
 }
 
-const OPEN_DELAY = 1000, CLOSE_DELAY = 200;
-
-/**
- * The ×N badge and the per-book strip as one trigger for a popover over the content: opens on
- * hover (after a second), keyboard focus and tap; stays while the pointer is on the trigger or the
- * popover; closes on leave, blur, Escape or a tap outside. Clamped to the viewport.
- */
+/** The ×N badge and the per-book strip: one trigger for the book-by-book popover. */
 function LiftTip({ p, r, children }: { p: Pattern; r: AuthorResult; children: ComponentChildren }) {
-  const [open, setOpenState] = useState(false);
-  const [pos, setPos] = useState<{ dx: number; above: boolean; arrow: number; maxH?: number } | null>(null);
-  const openRef = useRef(false);
-  const wrap = useRef<HTMLSpanElement>(null), btn = useRef<HTMLButtonElement>(null), tip = useRef<HTMLDivElement>(null);
-  const tOpen = useRef<number>(0), tClose = useRef<number>(0), fromPointer = useRef(false);
-  const id = useId();
-  const setOpen = (v: boolean) => { openRef.current = v; setOpenState(v); if (!v) setPos(null); };
-  const clear = () => { clearTimeout(tOpen.current); clearTimeout(tClose.current); };
-  const leave = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse") return;
-    clear();
-    tClose.current = window.setTimeout(() => setOpen(false), CLOSE_DELAY);
-  };
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { clear(); if (openRef.current) setOpen(false); } };
-    document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("keydown", key); clear(); };
-  }, []);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) { clear(); setOpen(false); } };
-    const resize = () => setOpen(false);
-    document.addEventListener("pointerdown", down);
-    window.addEventListener("resize", resize);
-    return () => { document.removeEventListener("pointerdown", down); window.removeEventListener("resize", resize); };
-  }, [open]);
-  useLayoutEffect(() => {
-    if (!open || pos || !tip.current || !btn.current) return;
-    const t = tip.current.getBoundingClientRect(), b = btn.current.getBoundingClientRect();
-    const vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8;
-    let dx = 0;
-    if (t.right > vw - m) dx = vw - m - t.right;
-    if (t.left + dx < m) dx = m - t.left;
-    // below if it fits, else above if that fits, else the roomier side with a capped height
-    const below = vh - m - (b.bottom + 12), over = b.top - 12 - m;
-    const above = t.height > below && (t.height <= over || over > below);
-    const room = above ? over : below;
-    const maxH = t.height > room ? Math.max(120, room) : undefined;
-    const badge = (btn.current.firstElementChild ?? btn.current).getBoundingClientRect();
-    const arrow = Math.min(Math.max(badge.left + badge.width / 2 - (t.left + dx), 16), t.width - 16);
-    setPos({ dx, above, arrow, maxH });
-  }, [open, pos]);
   return (
-    <span class="lifttip" ref={wrap}>
-      <button
-        type="button" class="stats" ref={btn} aria-expanded={open} aria-controls={id} aria-describedby={open ? id : undefined}
-        onPointerEnter={(e) => {
-          if (e.pointerType !== "mouse") return;
-          clearTimeout(tClose.current);
-          if (!openRef.current) { clearTimeout(tOpen.current); tOpen.current = window.setTimeout(() => setOpen(true), OPEN_DELAY); }
-        }}
-        onPointerLeave={leave}
-        onPointerDown={() => { fromPointer.current = true; }}
-        onFocus={() => { if (fromPointer.current) { fromPointer.current = false; return; } clear(); setOpen(true); }}
-        onBlur={() => { fromPointer.current = false; if (!wrap.current?.matches(":hover")) setOpen(false); }}
-        onClick={() => { clear(); fromPointer.current = false; setOpen(!openRef.current); }}
-      >
-        {children}
-      </button>
-      {open && (
-        <div
-          class={pos?.above ? "tip above" : "tip"} id={id} role="tooltip" ref={tip}
-          style={{
-            transform: `translateX(${pos?.dx ?? 0}px)`, visibility: pos ? "visible" : "hidden", "--arrow": `${pos?.arrow ?? 24}px`,
-          }}
-          onPointerEnter={() => clearTimeout(tClose.current)}
-          onPointerLeave={leave}
-        >
-          <div class="tipbody" style={pos?.maxH ? { maxHeight: `${pos.maxH - 26}px`, overflowY: "auto" } : undefined}>
-            <h4>{r.source === "local" ? "Your texts" : surname(r.name)}, book by book</h4>
-            <TipSentence p={p} r={r} />
-            <TipRows p={p} r={r} />
-          </div>
-        </div>
-      )}
-    </span>
+    <Popover class="stats" wrapClass="lifttip" trigger={children}>
+      <TipSentence p={p} r={r} />
+      <TipRows p={p} r={r} />
+    </Popover>
   );
-}
-
-function SpeechBadge({ share }: { share: number | null }) {
-  if (share === null) return null;
-  const label = share >= 0.75 ? "mostly in dialogue" : share <= 0.25 ? "narration" : null;
-  if (!label) return null;
-  return <span class={`badge speech ${share >= 0.75 ? "dlg" : "nar"}`} title={`${Math.round(share * 100)}% of the matches are inside quoted dialogue`}>{label}</span>;
 }
 
 /** Family entries (dialect, spelling) are one entry for several forms. */
@@ -253,17 +176,18 @@ const variantForms = (p: Pattern): string[] =>
   p.fillers.filter((g) => g.slot === "variant").flatMap((g) => g.items.map((it) => it.text.split(" — ")[0]));
 
 /**
- * A pattern's head. Dialect (D) and spelling (O) entries get a kind label, their first form and the
- * other forms as soft pills; `forms` overrides the forms parsed from the rendering.
+ * A pattern's head. Dialect (D) and spelling (O) entries show their first form and the other forms
+ * as soft pills, after a kind label unless `kind` is false (the pattern card shows none); `forms`
+ * overrides the forms parsed from the rendering.
  */
-export function PatternHead({ rendering, family, speechShare = null, maxForms = 3, forms }: {
-  rendering: string; family?: string | null; speechShare?: number | null; maxForms?: number; forms?: string[];
+export function PatternHead({ rendering, family, speechShare = null, maxForms = 3, forms, kind = true }: {
+  rendering: string; family?: string | null; speechShare?: number | null; maxForms?: number; forms?: string[]; kind?: boolean;
 }) {
   if (!isGroup(family)) return <Rendering text={rendering} speechShare={speechShare} />;
   const all = (forms ?? familyForms(rendering)).slice(0, maxForms);
   return (
     <span class="grouphead">
-      <span class="kind">{familyLabel(family ?? null)}</span>{" "}
+      {kind && <><span class="kind">{familyLabel(family ?? null)}</span>{" "}</>}
       <Rendering text={all[0] ?? rendering} />
       {all.length > 1 && (
         <span class="alts" aria-label="Other forms">
@@ -294,7 +218,7 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
     <li class="pattern">
       <div class="phead">
         <span class="rank">{rank}</span>
-        <PatternHead rendering={p.rendering} family={p.family} speechShare={p.speechShare} forms={group ? groupForms : undefined} maxForms={open ? 9 : 3} />
+        <PatternHead rendering={p.rendering} family={p.family} speechShare={p.speechShare} forms={group ? groupForms : undefined} maxForms={open ? 9 : 3} kind={false} />
       </div>
       <div class="meta">
         {(p.bgRare || lift !== null || (p.perBook && p.perBook.length > 1)) && (
@@ -304,20 +228,6 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
             <BookStrip p={p} />
           </LiftTip>
         )}
-        {p.weak && (
-          <span class="badge weak" title="Below the usual floors (×2 in about 80% of the texts and ×4 in a typical one). Shown because this author has few stronger habits against this background.">
-            weaker
-          </span>
-        )}
-        {(p.kind === "orthography" || p.family === "O") && (
-          <span class="badge ortho" title="Both spellings are common in the background; the choice is often the publisher's house style, not the author's.">
-            spelling, often the publisher's
-          </span>
-        )}
-        {p.booksWith !== null && p.nBooks !== null && p.booksWith < 0.75 * p.nBooks && pooled(r) && (
-          <span class="fam pooled" title={POOLING_NOTE}>short texts pooled</span>
-        )}
-        <SpeechBadge share={p.speechShare} />
       </div>
       {note && <p class="entry-note">{note.note}</p>}
       {p.fillers.length > 0 && (
@@ -349,7 +259,7 @@ export function PatternCard({ p, rank, r }: { p: Pattern; rank: number; r: Autho
             return (
               <li>
                 <q><FragmentText f={f} /></q>
-                {src && <cite title={src}>{src}</cite>}
+                {src && <cite onPointerEnter={(e) => titleIfTruncated(e, src)}>{src}</cite>}
               </li>
             );
           })}

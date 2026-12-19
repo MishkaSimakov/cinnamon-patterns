@@ -141,14 +141,30 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1.2rem 3rem; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--card); }
 .seg button { border: none; background: none; border-radius: 999px; padding: 0.3em 0.9em; color: var(--ink2); }
 .seg button.on { background: var(--accent); color: var(--accent-ink); }
-.ctl select { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 0.15em 0.3em; font-size: 0.88rem; }
-.rhelp { color: var(--ink2); font: 0.88rem/1.5 var(--sans); max-width: 760px; }
+.ctl { display: inline-flex; align-items: center; gap: 0.5rem; }
+/* the same select in every engine: Safari's native one ignores the theme */
+.sel { position: relative; display: inline-block; }
+.sel select {
+  -webkit-appearance: none; appearance: none; margin: 0; font: 500 0.88rem/1.3 var(--sans); color: var(--ink);
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.4em 2.2em 0.4em 0.85em; cursor: pointer;
+}
+.sel select:hover { border-color: var(--ink3); }
+.sel::after {
+  content: ""; position: absolute; right: 0.9em; top: 50%; width: 6px; height: 6px; pointer-events: none;
+  border-right: 1.75px solid var(--ink3); border-bottom: 1.75px solid var(--ink3); transform: translateY(-70%) rotate(45deg);
+}
+/* "i": what the current ranking shows */
+.info {
+  width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--card);
+  color: var(--ink3); font: italic 500 0.9rem/1 var(--serif); display: inline-flex; align-items: center; justify-content: center;
+}
+.info[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.info, .stats { -webkit-tap-highlight-color: transparent; }
 .patterns { list-style: none; padding: 0; margin: 0.8rem 0 0; display: flex; flex-direction: column; gap: 0.7rem; }
 .pattern { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.8rem 1rem 0.7rem; }
 .phead { display: flex; align-items: baseline; gap: 0.7rem; font-size: 1.25rem; }
 .rank { font: 600 0.8rem var(--sans); color: var(--ink3); min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.3rem 0 0 2.1rem; }
-.fam { font: 0.75rem var(--sans); color: var(--ink3); }
 .strip { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; padding: 0 2px; }
 .strip .bar { width: 4px; background: var(--ink3); opacity: 0.55; border-radius: 1px; }
 .strip .bar.up { background: var(--accent); opacity: 0.85; }
@@ -227,7 +243,6 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1.2rem 3rem; }
 }
 .attn { margin: 0.4rem 0 0 2.1rem; font: 0.78rem/1.45 var(--sans); color: var(--ink3); }
 @media (max-width: 600px) { .attn { margin-left: 0; } }
-.badge.speech { background: var(--chip); color: var(--chip-ink); font-weight: 500; }
 .grouphead .kind {
   font: 600 0.62em/1 var(--sans); text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent);
   border: 1px solid var(--accent); border-radius: 5px; padding: 0.25em 0.45em; vertical-align: 0.15em; font-style: normal;
@@ -240,7 +255,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1.2rem 3rem; }
 .rendering .speech { color: var(--ink3); }
 
 /* the ×N badge and book strip: one trigger for a popover over the content */
-.lifttip { position: relative; display: inline-flex; }
+.popwrap { position: relative; display: inline-flex; }
 .stats {
   display: inline-flex; align-items: center; gap: 0.5rem; background: none; border: 0; padding: 3px; margin: -3px; border-radius: 9px;
   cursor: help; color: inherit; font: inherit;
@@ -260,22 +275,26 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1.2rem 3rem; }
 .tip.above { top: auto; bottom: calc(100% + 12px); }
 .tip.above::before { top: auto; bottom: -7px; }
 .tip.above::after { top: auto; bottom: -14px; }
-.tip h4 { margin: 0 0 6px; font: italic 400 1.1rem/1.3 var(--serif); }
+.tip.noarrow::before { display: none; }
 .tip p { margin: 0 0 10px; font-size: 0.86rem; line-height: 1.5; }
 .tip p b { color: var(--tip-bar); font-weight: 600; }
-.tbars { display: grid; grid-template-columns: minmax(0, 1fr) 150px 44px; gap: 5px 10px; align-items: center; font-size: 0.8rem; }
+.tbars { display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, 150px) max-content; gap: 5px 10px; align-items: center; font-size: 0.8rem; }
 .tbars .tbook { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tbars .track { position: relative; height: 9px; background: var(--tip-track); border-radius: 5px; }
 .tbars .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--tip-bar); border-radius: 5px; }
 .tbars .one { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--tip-ink); opacity: 0.7; border-radius: 1px; }
 .tbars .val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trest { margin-top: 9px; font-size: 0.78rem; line-height: 1.5; color: var(--tip-soft); }
 .tip .legend { display: flex; align-items: center; gap: 6px; margin-top: 9px; font-size: 0.75rem; color: var(--tip-soft); }
 .tip .legend i { display: inline-block; width: 2px; height: 12px; background: var(--tip-ink); opacity: 0.7; }
-@media (max-width: 520px) { .tbars { grid-template-columns: minmax(0, 1fr) 90px 40px; } }
+@media (max-width: 520px) { .tbars { grid-template-columns: minmax(0, 1fr) 90px max-content; } }
+.tip.infopop { width: min(440px, calc(100vw - 16px)); font-size: 0.86rem; line-height: 1.5; }
+.tip.infopop p { margin: 0 0 8px; }
+.tip.infopop p:last-child { margin-bottom: 0; }
+.tip.infopop p.muted { color: var(--tip-soft); font-size: 0.8rem; }
 
 /* engine 0.4: lifts resting on < 5 background hits, and spelling-preference entries */
 .badge.lift.rare { font-style: italic; }
-.badge.ortho { background: transparent; border: 1px dashed currentColor; opacity: 0.8; }
 
 /* engine 0.5: habits first, recurring subject matter collapsed below */
 h2.section { font: 600 1.1rem/1.3 var(--sans); margin: 1.2rem 0 0.2rem; }
@@ -292,6 +311,5 @@ fieldset.bgpick { border: 1px solid var(--line, #ddd); border-radius: 8px; paddi
 fieldset.bgpick legend { font: 600 0.9rem/1.3 var(--sans); padding: 0 0.3rem; }
 fieldset.bgpick label { display: block; font: 0.92rem/1.6 var(--sans); }
 fieldset.bgpick .note { margin: 0.3rem 0 0; }
-.badge.weak { background: transparent; border: 1px dotted currentColor; opacity: 0.75; }
 .entry-note { margin: 0.35rem 0 0 2.1rem; font: 0.82rem/1.45 var(--sans); color: var(--ink2); }
 @media (max-width: 600px) { .entry-note { margin-left: 0; } }
