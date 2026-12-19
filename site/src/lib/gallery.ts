@@ -1,5 +1,6 @@
 // Gallery data: index of authors, per-author files and the book-title table, all static JSON.
-import { type AuthorResult, normalizeResult, type TitleMap } from "./model.ts";
+import { LICENSED } from "./matches.ts";
+import { type AuthorResult, type BookInfo, type Fragment, normalizeResult, normFragments, type TitleMap } from "./model.ts";
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -42,4 +43,20 @@ export async function loadAuthor(slug: string): Promise<AuthorResult> {
   const r = normalizeResult(raw, { slug, name: card?.name, titles });
   r.era = card?.era ?? r.era ?? "classic";
   return r;
+}
+
+/**
+ * The published matches of one pattern (`gallery/matches/<slug>.json`), fetched when its page
+ * opens. Null when there is no file (licensed authors never have one, so it is not requested), the
+ * file does not list the pattern, or it cannot be read: the page then shows the examples.
+ */
+export async function loadMatches(slug: string, key: string, books: BookInfo[]): Promise<Fragment[] | null> {
+  if (LICENSED[slug] || !/^[a-z0-9-]+$/.test(slug)) return null;
+  try {
+    const raw = await getJson<{ version?: number; patterns?: Record<string, unknown> }>(`gallery/matches/${slug}.json`);
+    const list = raw && typeof raw.patterns === "object" && raw.patterns !== null && Object.hasOwn(raw.patterns, key) ? raw.patterns[key] : undefined;
+    return Array.isArray(list) ? normFragments(list, books) : null;
+  } catch {
+    return null;
+  }
 }

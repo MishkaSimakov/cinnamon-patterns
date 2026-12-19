@@ -1,11 +1,14 @@
 import { useMemo, useState } from "preact/hooks";
 import { type AuthorResult, POOLING_NOTE, pooled, RANKING_HELP, SUBJECT_HELP } from "../lib/model.ts";
+import { patternId } from "../lib/matches.ts";
+import { patternHash } from "../lib/routes.ts";
 import { familyLabel, PatternCard } from "./PatternCard.tsx";
 import { Popover } from "./Popover.tsx";
 
 const plural = (label: string) => (label.endsWith("s") ? label : label.endsWith("dialect") ? label : label + "s");
 
-export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRanking?: string }) {
+/** `slug`: the gallery author whose pattern pages the cards link to; null for the analysis in this tab. */
+export function ResultView({ r, initialRanking, slug }: { r: AuthorResult; initialRanking?: string; slug: string | null }) {
   const [rid, setRid] = useState(initialRanking && r.rankings.some((x) => x.id === initialRanking) ? initialRanking : r.rankings[0]?.id);
   const [fam, setFam] = useState<string>("all");
   const [limit, setLimit] = useState(20);
@@ -49,7 +52,7 @@ export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRank
       </div>
       {ranking.id === "cinnamon" && r.subject.length > 0 && <h2 class="section">Habits</h2>}
       <ol class="patterns">
-        {list.slice(0, limit).map(({ p, rank }) => <PatternCard key={`${ranking.id}-${rank}`} p={p} rank={rank} r={r} />)}
+        {list.slice(0, limit).map(({ p, rank }) => <PatternCard key={`${ranking.id}-${rank}`} p={p} rank={rank} r={r} href={patternHash(slug, ranking.id, patternId(p))} />)}
       </ol>
       {list.length > limit && (
         <button class="showall" onClick={() => setLimit(list.length)}>Show all {list.length}</button>
@@ -58,7 +61,7 @@ export function ResultView({ r, initialRanking }: { r: AuthorResult; initialRank
         <details class="subject">
           <summary><h3>Recurring subject matter <span class="count">{r.subject.length}</span></h3></summary>
           <ol class="patterns">
-            {r.subject.map((p, i) => <PatternCard key={`subject-${i}`} p={p} rank={i + 1} r={r} />)}
+            {r.subject.map((p, i) => <PatternCard key={`subject-${i}`} p={p} rank={i + 1} r={r} href={patternHash(slug, "subject", patternId(p))} />)}
           </ol>
         </details>
       )}

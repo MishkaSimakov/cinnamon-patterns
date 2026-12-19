@@ -315,3 +315,56 @@ fieldset.bgpick label { display: block; font: 0.92rem/1.6 var(--sans); }
 fieldset.bgpick .note { margin: 0.3rem 0 0; }
 .entry-note { margin: 0.35rem 0 0 2.1rem; font: 0.82rem/1.45 var(--sans); color: var(--ink2); }
 @media (max-width: 600px) { .entry-note { margin-left: 0; } }
+
+/* pattern pages: the card's name and "All N matches" link lead to them */
+[hidden] { display: none !important; }
+.phead a.phrase { color: inherit; text-decoration: none; }
+.phead a.phrase:hover { text-decoration: underline; text-decoration-color: var(--ink3); text-underline-offset: 4px; }
+.details { display: block; width: fit-content; margin: 0.45rem 0 0 2.1rem; font: 500 0.85rem/1.4 var(--sans); color: var(--accent); text-decoration: none; }
+.details:hover { text-decoration: underline; }
+.ppage { max-width: 820px; }
+.ptitle { font: 400 clamp(1.9rem, 5vw, 2.4rem)/1.2 var(--serif); margin: 0.5rem 0 0.8rem; }
+.ptitle .chip { font-size: 0.42em; padding: 0.3em 0.5em; vertical-align: 0.45em; }
+.ptitle .alts .alt { font-size: 0.6em; }
+.plead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.plead .badge { font-size: 0.95rem; padding: 0.1em 0.75em; }
+.say { font-size: 1.1rem; line-height: 1.55; max-width: 640px; margin: 0.9rem 0 0; }
+.say b { font-weight: 600; }
+.ppage .entry-note { margin-left: 0; }
+.psec { margin-top: 2rem; }
+.psec h2.lbl { font: 500 0.75rem/1.3 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink3); margin: 0 0 0.75rem; }
+.ptrack { position: relative; height: 8px; background: var(--line); border-radius: 4px; }
+.pfill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 4px; }
+.ptrack .one { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); opacity: 0.55; border-radius: 1px; }
+.pbooks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 220px) 3.6em 6.5em; gap: 8px 14px; align-items: center; font: 0.88rem var(--sans); }
+.pbooks .name { font: 1rem/1.35 var(--serif); overflow-wrap: anywhere; }
+.pbooks .yr { color: var(--ink3); font: 0.78rem var(--sans); margin-left: 0.45rem; white-space: nowrap; }
+.pbooks .num, .fl .num { text-align: right; font-variant-numeric: tabular-nums; }
+.pbooks .cnt { text-align: right; color: var(--ink3); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plegend { display: flex; align-items: center; gap: 6px; margin-top: 0.7rem; font: 0.78rem var(--sans); color: var(--ink3); }
+.plegend i { display: inline-block; width: 2px; height: 12px; background: var(--ink); opacity: 0.55; }
+.gaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.2rem 2.2rem; }
+.gap h3 { margin: 0 0 0.5rem; font: 400 0.95rem/1.4 var(--sans); }
+.fl { display: grid; grid-template-columns: minmax(0, 8em) minmax(0, 1fr) 2.6em; gap: 6px 10px; align-items: center; font: 0.9rem var(--sans); }
+.fl .w { font: italic 1rem/1.3 var(--serif); overflow-wrap: anywhere; }
+.fl .ptrack { height: 6px; }
+.fl .rest { grid-column: 1 / -1; font-size: 0.8rem; color: var(--ink3); }
+.facts { font: 0.95rem/1.5 var(--sans); margin: 0; }
+.facts b { font-weight: 600; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0.9rem; }
+.pills button {
+  font: 500 0.8rem/1.3 var(--sans); color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+  padding: 0.35em 0.85em; max-width: 100%; text-align: left;
+}
+.pills button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.occ { border-top: 1px solid var(--line); padding: 0.7rem 0 0.2rem; }
+.occ .frag { font: 1.02rem/1.55 var(--serif); margin: 0 0 0.15rem; overflow-wrap: anywhere; }
+.occ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 0.1em; }
+.occ .src { font: italic 0.8rem/1.4 var(--sans); color: var(--ink3); margin: 0 0 0.45rem; }
+.occ.none { font: 0.88rem/1.5 var(--sans); color: var(--ink3); margin: 0; }
+.lic { margin: 0.9rem 0 0; font: 0.85rem/1.5 var(--sans); color: var(--ink2); max-width: 640px; }
+@media (max-width: 600px) {
+  .details { margin-left: 0; }
+  .pbooks { grid-template-columns: minmax(0, 1fr) 70px 3.4em; gap: 8px 10px; }
+  .pbooks .cnt { display: none; }
+}
