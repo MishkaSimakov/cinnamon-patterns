@@ -86,7 +86,7 @@ async function analyzeCmd(args: ReturnType<typeof parseArgs>) {
   const tTok = performance.now() - t0;
   const variant = (args.variant ?? "cinnamon") as Variant;
   if (!VARIANTS.includes(variant)) throw new Error(`unknown variant ${variant}`);
-  const opts = args.options ? JSON.parse(String(args.options)) : {};
+  const opts = { ...(args.options ? JSON.parse(String(args.options)) : {}), ...matchesOption(args) };
   const session = mineDocs(docs, model, { variant, topK: Number(args.topk ?? 50), ...opts });
   const report = buildReport(session, variant);
   report.timingsMs.tokenize = Math.round(tTok);
@@ -121,7 +121,17 @@ async function main() {
   cinnamon analyze <dir-or-files...> --model model.bin.gz --out report.json [--variant cinnamon] [--topk 50] [--clean]
       (--clean: cut Gutenberg boilerplate and page headers, drop second copies of a book; no cache)
       [--gallery <author_slug>.json] [--author slug]   (also writes the site's gallery export)
-  cinnamon eval --data <dir> --split <split.csv> --model model.bin.gz --out <dir> [--authors a,b] [--reports]`);
+      [--matches n]   (up to n matches per pattern in the report and the gallery export; default 0)
+  cinnamon eval --data <dir> --split <split.csv> --model model.bin.gz --out <dir> [--authors a,b] [--reports]
+      [--reports-only [--matches n]]`);
+}
+
+/** `--matches n`: the engine's `matches` option (matches per pattern; 0 = none). */
+export function matchesOption(args: ReturnType<typeof parseArgs>): { matches?: number } {
+  if (args.matches === undefined) return {};
+  const n = Number(args.matches);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`--matches needs a whole number ≥ 0, got ${String(args.matches)}`);
+  return { matches: n };
 }
 
 if (!isMainThread && workerData?.cinnamonWorker) {

@@ -231,7 +231,11 @@ Burroughs' `in an NOUN to VERB` → effort 43, attempt 24, endeavor 8.
 - **Families** by kind:
   - *dialect* (family D): elided spellings wherever they occur (a dialect narrator writes *'im*
     outside quotes too), and spellings rarer than 5 per million in the background that are used at
-    least 75 % inside dialogue (*thet*, *mebbe*). Standard clitics (*'s*, *'ve*, *n't*) never count;
+    least 75 % inside dialogue (*thet*, *mebbe*) and are not standard English word forms (0.8: the
+    SCOWL size-60 en_US and en_GB lists with their inflections, `wordlist.ts`, built by
+    `engine/scripts/build-wordlist.py`). A word rare only in the background's era or genre
+    (Simmons' *anymore* and *shit*, Howard's *slew* and *slay*, against 1925–1965 fiction) is a
+    standard word, so it stays a habit. Standard clitics (*'s*, *'ve*, *n't*) never count;
   - *spelling preferences* (family O, `spelling.ts`): US/UK and archaic pairs (*toward/towards,
     gray/grey, among/amongst, shew/show*, -our/-or, -re/-er, -ise/-ize, -ll-/-l-, -ence/-ense). A
     template counts when its word's alternative is common in the background (both at least 20 hits,

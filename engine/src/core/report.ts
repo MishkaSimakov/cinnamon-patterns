@@ -75,6 +75,13 @@ export interface PatternReport {
   extendedBy?: string[];
   /** true when ratio is a lower bound (background count bounded, not counted) */
   ratioIsLowerBound?: boolean;
+  /**
+   * 0.8: up to `options.matches` matches of the entry (absent when the option is 0), in the
+   * shape of `examples`: round-robin over the books in book order, each book's share spread evenly
+   * through its matches and listed in text order. Lattice entries draw on the stored
+   * occurrences (`occCap`, spread over the books).
+   */
+  matches?: Fragment[];
 }
 
 export interface Report {
@@ -96,7 +103,7 @@ export interface Report {
   subject?: PatternReport[];
 }
 
-const ENGINE = "cinnamon-engine 0.7";
+const ENGINE = "cinnamon-engine 0.8";
 
 /** Below this many background hits a lift is not quoted as a number. */
 export const BG_RARE = 10;
@@ -174,6 +181,7 @@ export function cinnamonPatterns(session: Session, k: number, list?: "habits" | 
     if (!cc.template || !cc.stats) {
       const p = latticeEntry(session, h, cc.cluster.members, "cinnamon", r);
       p.speechShare = round(cc.speechShare, 3);
+      if (session.opts.matches > 0) p.matches = matchFragments(session.docs, cc.occ, session.opts.matches);
       return p;
     }
     const st = cc.stats;
@@ -246,6 +254,8 @@ export function cinnamonPatterns(session: Session, k: number, list?: "habits" | 
       ratioIsLowerBound: !st.bgExact,
     };
     if (fillers.length) out.fillers = fillers;
+    // all of the entry's matches (a group's union), as counted in perBook
+    if (session.opts.matches > 0) out.matches = matchFragments(session.docs, cc.occ, session.opts.matches);
     void i;
     return out;
   });
@@ -300,7 +310,7 @@ function latticeEntry(session: Session, s: number, members: number[], variant: V
     const scores: Record<string, number> = {};
     for (const v of VARIANTS) scores[v] = round(session.scores[v][s], 4);
     session.collectOccurrences([s]);
-    return {
+    const p: PatternReport = {
       rank: r + 1,
       key: session.keys[s],
       rendering: renderKey(session.keys[s]),
@@ -326,7 +336,75 @@ function latticeEntry(session: Session, s: number, members: number[], variant: V
       bgHits: bg.C[i],
       bgRare: bgIsRare(bg.C[i], typicalLift(counts, session.E, bg.C[i], N, session.unitOf)),
     };
+    if (session.opts.matches > 0) p.matches = matchFragments(session.docs, latticeOcc(session, s), session.opts.matches);
+    return p;
   }
+}
+
+/** Stored occurrences of a lattice pattern; a gapped pattern's gap is not highlighted. */
+function latticeOcc(session: Session, s: number): TOcc[] {
+  const o = session.occ.get(s);
+  if (!o) return [];
+  const spec = specOfKey(session.keys[s]);
+  const out: TOcc[] = [];
+  for (let j = 0; j < o.doc.length; j++) {
+    const start = o.start[j], end = o.end[j];
+    out.push(spec.gapped ? { doc: o.doc[j], start, end, gs: start + spec.a, ge: end - spec.b } : { doc: o.doc[j], start, end, gs: -1, ge: -1 });
+  }
+  return out;
+}
+
+/**
+ * Up to n match fragments (built like the examples, so the highlights sit on the matched tokens):
+ * the books take turns in book order, so each gets an equal share (a book with fewer matches
+ * gives the rest to the others); a book's share is spread evenly through its matches. The list is
+ * round-robin — every book's first pick, then every book's second … — and each book's picks are
+ * in text order.
+ */
+export function matchFragments(docs: Doc[], occ: TOcc[], n: number): Fragment[] {
+  if (n <= 0 || !occ.length) return [];
+  const byDoc = new Map<number, TOcc[]>();
+  for (const o of occ) {
+    let l = byDoc.get(o.doc);
+    if (!l) byDoc.set(o.doc, (l = []));
+    l.push(o);
+  }
+  const ds = [...byDoc.keys()].sort((a, b) => a - b);
+  for (const d of ds) byDoc.get(d)!.sort((a, b) => a.start - b.start || a.end - b.end);
+  // shares: water-filling in rounds
+  const share = new Map<number, number>(ds.map((d) => [d, 0]));
+  let left = Math.min(n, occ.length);
+  let open = ds;
+  while (left > 0 && open.length) {
+    const next: number[] = [];
+    for (const d of open) {
+      if (left === 0) break;
+      const q = share.get(d)! + 1;
+      share.set(d, q);
+      left--;
+      if (q < byDoc.get(d)!.length) next.push(d);
+    }
+    open = next;
+  }
+  // picks: q of L matches at evenly spaced positions, in text order
+  const picks = new Map<number, TOcc[]>();
+  for (const d of ds) {
+    const list = byDoc.get(d)!, q = share.get(d)!, L = list.length;
+    picks.set(d, q >= L ? list : Array.from({ length: q }, (_, j) => list[Math.floor(((j + 0.5) * L) / q)]));
+  }
+  const out: Fragment[] = [];
+  for (let round = 0; out.length < n; round++) {
+    let added = false;
+    for (const d of ds) {
+      const o = picks.get(d)![round];
+      if (!o) continue;
+      out.push(fragmentTokens(docs[d], o.start, o.end, highlightRanges(o)));
+      added = true;
+      if (out.length >= n) break;
+    }
+    if (!added) break;
+  }
+  return out;
 }
 
 function round(x: number, d: number): number {

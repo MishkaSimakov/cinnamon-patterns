@@ -8,7 +8,7 @@ import {
   chunkCdfFactory, F_CAPMID, F_PROPN, renderKey,
 } from "../core/index.js";
 import { type BookRow, readSplit, resolveDataRoot, tokenizeFiles } from "./corpus.js";
-import { loadModel, log, type parseArgs } from "./main.js";
+import { loadModel, log, matchesOption, type parseArgs } from "./main.js";
 import { writeReports } from "./reports.js";
 
 export const SERIES_RUNS: { author: string; series: string }[] = [
@@ -69,7 +69,7 @@ export async function evalCmd(args: ReturnType<typeof parseArgs>): Promise<void>
   const docIdx = (pred: (r: BookRow) => boolean) => rowOf.map((r, i) => (pred(r) ? i : -1)).filter((i) => i >= 0);
 
   if (args["reports-only"]) {
-    writeReports(args, authors, docs, docIdx, rowOf, model, opts, out);
+    writeReports(args, authors, docs, docIdx, rowOf, model, { ...opts, ...matchesOption(args) }, out);
     return;
   }
   const runs: RunList[] = [];

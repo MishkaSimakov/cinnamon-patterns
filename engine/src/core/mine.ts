@@ -16,6 +16,7 @@ import { type GreedyItem, type GroupKind, groupGreedy, isFamilyKind, nearOverlap
 import { spellingAlternates } from "./spelling.js";
 import { FUNCTION_WORDS } from "./lexicon.js";
 import { lexClass } from "./lexclass.js";
+import { isStandardWord } from "./wordlist.js";
 import { type CinnamonParams, chunkPresence, cinnamonBook, cinnamonScore, DEFAULT_CINNAMON, textUnits, topicPenalty, typicalLift } from "./cinnamon.js";
 import {
   type ExtendContext, extendTemplate, occStats, type Slot, slotPosition, type Template, type TemplateStats, templateKey, templateOf, templateOverlap,
@@ -60,7 +61,8 @@ export interface AnalyzeOptions {
   weakMinLift: number; // …if their robust lift reaches this
   weakMinTypical: number; // …and their typical lift this
   dialectSpeech: number; // share of matches inside quoted speech for a dialect form
-  dialectBgRate: number; // a word rarer than this in the background (per token) is non-standard
+  dialectBgRate: number; // a word rarer than this in the background (per token) and not a standard word form (wordlist.ts) is non-standard
+  matches: number; // 0.8: matches per pattern in PatternReport.matches (0 = none), spread over the books
   orthographyAfter: number; // spelling-preference entries rank below this many other entries…
   orthographyExtreme: number; // …unless their typical-book lift reaches this
   unitTokens: number; // short texts are binned into units of this many tokens for book-level statistics (0 = off)
@@ -104,6 +106,7 @@ export const DEFAULT_OPTIONS: AnalyzeOptions = {
   weakMinTypical: 2.5,
   dialectSpeech: 0.75,
   dialectBgRate: 5e-6,
+  matches: 0,
   orthographyAfter: 10,
   orthographyExtreme: 50,
   unitTokens: 20000,
@@ -131,6 +134,25 @@ export interface CinnamonCluster {
   dialect: boolean;
   weak?: boolean; // below the display floors, shown to fill a short list
   kind?: GroupKind;
+}
+
+/** An elided form ('tis, ridin', 'a); standard clitics ('s, 've, n't …) are not. */
+export function isElided(w: string): boolean {
+  return w.includes("'") && !/^[a-z]*'(s|t|ll|re|ve|d|m)$/.test(w) && w !== "n't";
+}
+
+/**
+ * Dialect class of one word with background rate `bgRate` (per token): "elided" for an elided
+ * form, wherever it occurs; "rare" for a word rarer than `maxRate` in the background that is not
+ * a standard English word form (thet, mebbe, knowed, hoss; not anymore, shit, slew, slay, which
+ * are only rare in the era's or genre's fiction); else "". A "rare" word is dialect when it is
+ * used mostly in quoted speech.
+ */
+export function wordDialectClass(w: string, bgRate: number, maxRate: number): "" | "elided" | "rare" {
+  if (isElided(w)) return "elided";
+  if (w.includes("'")) return ""; // a standard clitic (don't, he's) never counts
+  if (bgRate < maxRate && !isStandardWord(w)) return "rare";
+  return "";
 }
 
 /** True when every slot of a key is punctuation or the sentence marker (gap allowed). */
@@ -864,8 +886,8 @@ export class Session {
     const kindOf = (r: CinnamonCluster): GroupKind => {
       if (!r.template) return "habit";
       const ns = this.nonStandard(r.template);
-      // eye-dialect: elided spellings ('im, ridin') wherever they occur, or rare spellings (thet,
-      // mebbe) used mostly in characters' speech
+      // eye-dialect: elided spellings ('im, ridin') wherever they occur, or rare non-standard
+      // spellings (thet, mebbe; not slew or anymore, standard words) used mostly in characters' speech
       if (ns === "elided" || (ns === "rare" && r.speechShare >= this.opts.dialectSpeech)) return "dialect";
       if (this.spelling(r.template)) return "orthography";
       if (this.opts.subjectSplit && this.subjectWordOfTemplate(r.template) !== null) return "subject";
@@ -1006,7 +1028,10 @@ export class Session {
     return { author: a, bg: this.bg.C[i] };
   }
 
-  /** "elided" for a form like 'tis / ridin', "rare" for a word rare in the background (thet, mebbe), else "". */
+  /**
+   * "elided" for a form like 'tis / ridin', "rare" for a non-standard word rare in the background
+   * (thet, mebbe), else "" (wordDialectClass).
+   */
   nonStandard(t: Template): "" | "elided" | "rare" {
     const o = t.occ[0];
     if (!o) return "";
@@ -1017,15 +1042,14 @@ export class Session {
       if (s.k !== "lit") continue;
       const w = symbols.str[s.sym];
       if (!/\p{L}/u.test(w)) continue;
-      // elided forms are dialect; standard clitics ('s, 've, n't …) are not
-      if (w.includes("'") && !/^[a-z]*'(s|t|ll|re|ve|d|m)$/.test(w) && w !== "n't") return "elided";
+      if (isElided(w)) return "elided";
       const p = slotPosition(t.slots, o, i);
       if (p < 0) continue;
       let c = -1;
       enumerate(d, this.bg.header.lattice, (h1, h2, spec, a, b) => {
         if (a === p && b === p + 1 && (spec & 15) === FAM_W) { const k2 = this.bg.lookup(h1, h2); c = k2 >= 0 ? this.bg.C[k2] : 0; }
       }, p, p + 1);
-      if (c >= 0 && c / this.bg.header.nTokens < this.opts.dialectBgRate) rare = true;
+      if (c >= 0 && wordDialectClass(w, c / this.bg.header.nTokens, this.opts.dialectBgRate) === "rare") rare = true;
     }
     return rare ? "rare" : "";
   }

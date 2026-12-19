@@ -12,8 +12,15 @@ import { attentionOf, type BookSpans, loadSpans, type Proposal, proposals } from
 
 export const GALLERY_VERSION = 4;
 
-/** Compact per-author export consumed by the site (schema in gallery/README.md). */
+/**
+ * Compact per-author export consumed by the site (schema in gallery/README.md). A report run with
+ * the `matches` option also carries each pattern's `matches` (site/scripts/gallery.ts moves them
+ * to gallery/matches/<slug>.json).
+ */
 export function galleryOf(author: string, rep: Report, cinK = 40, fpK = 20, frags = 6, subjK = 20) {
+  const frag = (e: { book: string; text: string; highlights: [number, number][] }) => ({
+    book: e.book.replace(/^.*\//, ""), text: e.text, highlights: e.highlights,
+  });
   const slim = (p: PatternReport) => ({
     rank: p.rank,
     rendering: p.rendering,
@@ -39,9 +46,8 @@ export function galleryOf(author: string, rep: Report, cinK = 40, fpK = 20, frag
     fillers: p.fillers ?? [],
     members: p.members.slice(0, 8),
     attention: (p as PatternReport & { attention?: unknown }).attention ?? null,
-    examples: p.examples.slice(0, frags).map((e) => ({
-      book: e.book.replace(/^.*\//, ""), text: e.text, highlights: e.highlights,
-    })),
+    examples: p.examples.slice(0, frags).map(frag),
+    ...(p.matches ? { matches: p.matches.map(frag) } : {}),
   });
   return {
     version: GALLERY_VERSION,

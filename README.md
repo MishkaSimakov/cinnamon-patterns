@@ -85,9 +85,10 @@ One TypeScript engine (`engine/`) serves the Node CLI, the Kaggle experiments an
    synonym of a common word stays a habit, because using it is a choice of word (*edifice* for
    *building*).
 7. **Grouping.** Variants of one word or phrase merge (*trail · trails · trail.*), as do templates
-   matching the same spans. Two kinds become one entry each: **dialect** (elided or non-standard
-   spellings used mostly in speech: *thet, mebbe*) and **spelling preferences** (*toward* over
-   *towards*, *gray* over *grey*). Dialogue tags (*"…," declared the*) are ordinary habits. Each
+   matching the same spans. Two kinds become one entry each: **dialect** (elided spellings, or
+   spellings used mostly in speech that are rare in the background and missing from a standard
+   English word list: *thet, mebbe*, not *anymore* or *slew*) and **spelling preferences**
+   (*toward* over *towards*, *gray* over *grey*). Dialogue tags (*"…," declared the*) are ordinary habits. Each
    entry shows its **speech share**, the share of matches inside quoted dialogue, so a character's
    voice is not mistaken for the narrator's.
 8. **Templates and fragments.** Each entry is grown into its most specific readable template
@@ -383,7 +384,8 @@ node dist/cinnamon.mjs analyze path/to/books/ --model bg.bin.gz --out report.jso
 
 This writes `report.json` and a readable `report.md` with the habits, the subject matter and the
 fingerprint. `--variant fingerprint` ranks by the fingerprint, `--topk N` sets the list length, and
-`--gallery out.json --author slug` also writes the site's compact gallery format. Three short
+`--gallery out.json --author slug` also writes the site's compact gallery format, and `--matches N`
+adds up to N matches per pattern (taken from the books in turn). Three short
 stories take a couple of seconds. The library API is `analyze(texts, background, options)` from
 `engine/src/core`, with `decodeModel(bytes)` for a gunzipped model.
 
@@ -395,7 +397,7 @@ node dist/cinnamon.mjs eval --data ../data --split ../corpus/split.csv --model b
 node dist/cinnamon.mjs eval --data ../data/mid --split ../corpus/mid_split.csv --model bg-mid.bin.gz \
   --out ev-mid/ --series robert-e-howard:Conan,e-e-smith:Lensman,h-beam-piper:Terro-Human
 node dist/cinnamon.mjs eval --reports-only --data ../data --split ../corpus/split.csv \
-  --model bg.bin.gz --out reports/            # per-author reports on all books, plus gallery/
+  --model bg.bin.gz --out reports/ --matches 40   # per-author reports on all books, plus gallery/
 ```
 
 `hybrid` is the fingerprint; `ratio`, `blatt` and `blattW` are also available as variants.
@@ -427,7 +429,7 @@ curl -L -o public/background-mid.bin.gz https://github.com/MishkaSimakov/cinnamo
 # or: gh release download background-v4 --repo MishkaSimakov/cinnamon-patterns --pattern background.bin.gz --dir public (same for background-mid-v1)
 pnpm dev                                       # http://localhost:5173/cinnamon-patterns/
 pnpm build                                     # → dist/
-node scripts/gallery.ts --from <dir>           # rebuild public/gallery from per-author JSON
+node scripts/gallery.ts --from <dir>           # rebuild public/gallery (and its matches/) from per-author JSON
 ```
 
 Pushing to `main` deploys the site through `.github/workflows/pages.yml`, which downloads the models
@@ -437,8 +439,9 @@ with a different tokenizer version.
 ## Licence
 
 Code: MIT, see [LICENSE](LICENSE). The word classes come from WordNet 3.0, whose licence is in
-[engine/LICENSE-WORDNET](engine/LICENSE-WORDNET). The corpus books are public-domain texts from
-[Project Gutenberg](https://www.gutenberg.org/); they are downloaded by the scripts, not stored
-here. Frank Herbert's novels and Dan Simmons' books in the gallery are licensed copies: they were
+[engine/LICENSE-WORDNET](engine/LICENSE-WORDNET); the standard English word list comes from SCOWL,
+licence in [engine/LICENSE-SCOWL](engine/LICENSE-SCOWL). The corpus books are public-domain texts
+from [Project Gutenberg](https://www.gutenberg.org/); they are downloaded by the scripts, not
+stored here. Frank Herbert's novels and Dan Simmons' books in the gallery are licensed copies: they were
 processed locally and are not distributed. The gallery quotes short fragments from the books (for
 the licensed ones at most three per pattern, about 20 words each).
