@@ -1,6 +1,11 @@
-// Reading user input: .txt files, one .zip, pasted text. Project Gutenberg boilerplate is cut,
-// because the licence text is identical in every book and would pass as a "habit".
+// Reading user input: .txt files, one .zip, pasted text. The cleaning is the engine's
+// (`@engine/clean.ts`, shared with the CLI): zip junk (__MACOSX, ._*, .DS_Store) is ignored,
+// Project Gutenberg boilerplate and repeated page-header lines are cut, and a second copy of the
+// same book is dropped with a notice.
 import { unzipSync } from "fflate";
+import { cleanText, dedupeTexts, isJunkEntry, stripGutenberg } from "@engine/clean.ts";
+
+export { stripGutenberg };
 
 export interface InputText {
   id: string;
@@ -8,6 +13,8 @@ export interface InputText {
   text: string;
   words: number;
   strippedGutenberg: boolean;
+  /** repeated page-header lines removed */
+  headerLines: number;
 }
 
 let counter = 0;
@@ -23,22 +30,15 @@ export function countWords(t: string): number {
   return n;
 }
 
-const START = /\*{3}\s*START OF (?:THE |THIS )?PROJECT GUTENBERG[^\n]*\n/i;
-const END = /\n[^\n]*\*{3}\s*END OF (?:THE |THIS )?PROJECT GUTENBERG|\nEnd of (?:the )?Project Gutenberg'?s?/i;
-
-export function stripGutenberg(t: string): { text: string; stripped: boolean } {
-  let text = t.replace(/^﻿/, "");
-  let stripped = false;
-  const s = START.exec(text);
-  if (s) { text = text.slice(s.index + s[0].length); stripped = true; }
-  const e = END.exec(text);
-  if (e) { text = text.slice(0, e.index); stripped = true; }
-  return { text, stripped };
+export function makeText(name: string, raw: string): InputText {
+  const { text, strippedGutenberg, headerLines } = cleanText(raw);
+  return { id: `t${++counter}`, name: name.replace(/\.txt$/i, ""), text, words: countWords(text), strippedGutenberg, headerLines };
 }
 
-export function makeText(name: string, raw: string): InputText {
-  const { text, stripped } = stripGutenberg(raw);
-  return { id: `t${++counter}`, name: name.replace(/\.txt$/i, ""), text, words: countWords(text), strippedGutenberg: stripped };
+/** Add texts to a list, dropping second copies of one book: "Skipped X: same book as Y". */
+export function addTexts(old: InputText[], got: InputText[]): { texts: InputText[]; notices: string[] } {
+  const { kept, dropped } = dedupeTexts([...old, ...got]);
+  return { texts: kept, notices: dropped.map((d) => `Skipped ${d.text.name}: same book as ${d.sameAs.name}`) };
 }
 
 /** UTF-16 without a BOM: most high (or low) bytes of the first 4 KB are zero. */
@@ -135,7 +135,7 @@ export async function readFiles(files: File[]): Promise<{ texts: InputText[]; sk
     if (lower.endsWith(".zip")) {
       const data = new Uint8Array(await f.arrayBuffer());
       const entries = unzipSync(data, {
-        filter: (e) => /\.txt$/i.test(e.name) && !e.name.includes("__MACOSX") && !/(^|[/\\])\./.test(e.name),
+        filter: (e) => !isJunkEntry(e.name),
       });
       const decoded = zipNames(data);
       const names = Object.keys(entries).sort();
@@ -144,6 +144,8 @@ export async function readFiles(files: File[]): Promise<{ texts: InputText[]; sk
         const name = decoded.get(n) ?? n;
         texts.push(makeText(name.slice(Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\")) + 1), decodeText(entries[n])));
       }
+    } else if (/^\._|^\.ds_store$/.test(lower)) {
+      continue; // macOS metadata dragged in with a folder
     } else if (lower.endsWith(".txt") || f.type.startsWith("text/")) {
       texts.push(makeText(f.name, decodeText(new Uint8Array(await f.arrayBuffer()))));
     } else skipped.push(f.name);

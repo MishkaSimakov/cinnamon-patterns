@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   analyzeSession, BackgroundBuilder, decodeModel, encodeModel, F_BOUND, type Report, type Session, symbols, tokenize,
 } from "@engine/index.ts";
-import { decodeText, decodeZipName, readFiles } from "../src/lib/prep.ts";
+import { addTexts, decodeText, decodeZipName, makeText, readFiles } from "../src/lib/prep.ts";
 
 const ch = (...cps: number[]) => String.fromCodePoint(...cps);
 const RSQUO = ch(0x2019);
@@ -197,5 +197,39 @@ describe("upload path on ebook-converted texts", () => {
     expect(n).toBeGreaterThan(20);
     expect(report.patterns.concat(report.fingerprint ?? []).some((p) => p.rendering.includes("above"))).toBe(true);
     expect(bad.slice(0, 4)).toEqual([]);
+  });
+});
+
+describe("upload hygiene", () => {
+  const story = (seed: number) => {
+    const W = "the a man woman house garden river road horse letter window door table city friend child old dark saw found opened left and but then".split(" ");
+    let x = seed;
+    const rnd = () => ((x = (Math.imul(x, 1103515245) + 12345) >>> 0) / 2 ** 32);
+    return Array.from({ length: 1500 }, () => Array.from({ length: 9 }, () => W[Math.floor(rnd() * W.length)]).join(" ") + ".").join(" ");
+  };
+  it("ignores __MACOSX, AppleDouble, .DS_Store and non-text entries", async () => {
+    const { texts } = await readFiles([zipFile(zipWithNames([
+      { name: utf8("DanSimmons/Hardcase.txt"), text: story(1), utf8Flag: false },
+      { name: utf8("DanSimmons/._Hardcase.txt"), text: "\0\x05\x16\x07", utf8Flag: false },
+      { name: utf8("DanSimmons/.DS_Store"), text: "Bud1", utf8Flag: false },
+      { name: utf8("__MACOSX/DanSimmons/._.DS_Store"), text: "x", utf8Flag: false },
+      { name: utf8("DanSimmons/cover.jpg"), text: "JFIF", utf8Flag: false },
+    ]))]);
+    expect(texts.map((t) => t.name)).toEqual(["Hardcase"]);
+  });
+  it("strips repeated page-header lines from a text", () => {
+    const lines = story(2).split(". ").map((s) => s + ".");
+    const withHeaders = lines.flatMap((l, i) => (i % 20 === 19 ? [l, `file:///F|/rah/Dan%20Simmons/Hyperion.txt (${(i + 1) / 20} of 75)`] : [l])).join("\n");
+    const t = makeText("Hyperion -- Simmons, Dan.txt", withHeaders);
+    expect(t.headerLines).toBe(75);
+    expect(t.text).not.toContain("file:///");
+  });
+  it("drops a second copy of one book with a notice", () => {
+    const a = makeText("hyperion.txt", story(3) + " " + story(9).slice(0, 2000));
+    const copy = makeText("Hyperion -- Simmons, Dan.txt", story(3).replace(/\. /g, ".\n").replace(/\bthe\b/g, "The"));
+    const other = makeText("Hardcase.txt", story(4));
+    const { texts, notices } = addTexts([a, other], [copy]);
+    expect(texts.map((t) => t.name)).toEqual(["hyperion", "Hardcase"]);
+    expect(notices).toEqual(["Skipped Hyperion -- Simmons, Dan: same book as hyperion"]);
   });
 });

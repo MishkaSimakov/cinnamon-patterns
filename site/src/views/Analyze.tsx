@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BACKGROUNDS, backgroundOf } from "../lib/backgrounds.ts";
 import { ResultView } from "../components/ResultView.tsx";
-import { type AuthorResult, normalizeResult, type TitleMap } from "../lib/model.ts";
-import { type InputText, makeText, readFiles } from "../lib/prep.ts";
+import { type AuthorResult, cleanTitle, normalizeResult, type TitleMap } from "../lib/model.ts";
+import { addTexts, type InputText, makeText, readFiles } from "../lib/prep.ts";
 import { analyzeInWorker, cancelAnalysis } from "../worker/client.ts";
 import type { Progress, ResultBundle } from "../worker/protocol.ts";
 
@@ -26,10 +26,11 @@ function barFraction(p: Progress | null): number {
   return 0;
 }
 
-function toResult(bundle: ResultBundle, texts: InputText[]): AuthorResult {
-  const titles: TitleMap = Object.fromEntries(texts.map((t) => [t.name, { title: t.name }]));
+function toResult(bundle: ResultBundle, texts: InputText[], era: string): AuthorResult {
+  const titles: TitleMap = Object.fromEntries(texts.map((t) => [t.name, { title: cleanTitle(t.name) }]));
   const r = normalizeResult({ reports: bundle.reports }, { slug: "", name: "Your texts", titles });
   r.source = "local";
+  r.era = era;
   return r;
 }
 
@@ -38,6 +39,7 @@ export function Analyze() {
   const [paste, setPaste] = useState("");
   const [pasteName, setPasteName] = useState("");
   const [skipped, setSkipped] = useState<string[]>([]);
+  const [notices, setNotices] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,15 +59,19 @@ export function Analyze() {
     setError(null);
     try {
       const { texts: got, skipped: sk } = await readFiles(files);
-      setTexts((old) => [...old, ...got]);
+      const merged = addTexts(texts, got);
+      setTexts(merged.texts);
       setSkipped(sk);
+      setNotices(merged.notices);
     } catch (e) {
       setError(`Could not read the files: ${e instanceof Error ? e.message : e}`);
     }
   };
   const addPaste = () => {
     if (!paste.trim()) return;
-    setTexts((old) => [...old, makeText(pasteName.trim() || `Pasted text ${old.length + 1}`, paste)]);
+    const merged = addTexts(texts, [makeText(pasteName.trim() || `Pasted text ${texts.length + 1}`, paste)]);
+    setTexts(merged.texts);
+    setNotices(merged.notices);
     setPaste("");
     setPasteName("");
   };
@@ -80,7 +86,7 @@ export function Analyze() {
       setUsedBg(bgId);
       console.info("cinnamon timings (ms)", JSON.stringify({ tokens: b.tokens, ...b.timingsMs }));
       setBundle(b);
-      setResult(toResult(b, texts));
+      setResult(toResult(b, texts, bgId));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -156,6 +162,7 @@ export function Analyze() {
       </details>
 
       {skipped.length > 0 && <p class="warn">Skipped (not .txt or .zip): {skipped.join(", ")}</p>}
+      {notices.map((n) => <p class="warn notice">{n}</p>)}
 
       {texts.length > 0 && (
         <div class="texts">
@@ -166,6 +173,7 @@ export function Analyze() {
                 <span class="tname">{t.name}</span>
                 <span class="twords">{t.words.toLocaleString("en")} words</span>
                 {t.strippedGutenberg && <span class="tag">Gutenberg boilerplate removed</span>}
+                {t.headerLines > 0 && <span class="tag">{t.headerLines} page-header lines removed</span>}
                 {t.words > 0 && t.words < SHORT && <span class="tag warn">short</span>}
                 {dupes.includes(t.name) && <span class="tag warn">duplicate name</span>}
                 <button class="x" aria-label={`Remove ${t.name}`} onClick={() => setTexts(texts.filter((x) => x.id !== t.id))} disabled={running}>×</button>
